@@ -18,6 +18,9 @@
 //     "plants": false,             // indoor plants due for watering
 //     "next": 300,                 // seconds to the next poll
 //     "ota": { "ver", "url", "sha256", "size" } }                        // only when an update is offered
+// An offer stored as "storage:<bucket>/<path>" points at the private firmware bucket: the image holds the
+// hub's secrets, so each poll gets a fresh signed URL valid for OTA_URL_S seconds, and no offer at all if
+// the file is missing.
 // 401 = wrong key. Anything else: { "error": "..." }, and the hub keeps what it shows.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -34,6 +37,8 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, secretKey(), { auth: { pe
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+const OTA_URL_S = 3600;
 
 const int = (v: unknown) => (typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null);
 
@@ -65,6 +70,17 @@ Deno.serve(async (req) => {
     if (error.code === "28000") return json({ error: "invalid device credentials" }, 401);
     console.error("telinha_poll failed:", error.code, error.message);
     return json({ error: "database error" }, 500);
+  }
+  const ota = data?.ota as { url?: string } | undefined;
+  if (ota?.url?.startsWith("storage:")) {
+    const [bucket, ...rest] = ota.url.slice("storage:".length).split("/");
+    const signed = await db.storage.from(bucket).createSignedUrl(rest.join("/"), OTA_URL_S);
+    if (signed.error || !signed.data?.signedUrl) {
+      console.error("ota sign failed:", ota.url, signed.error?.message);
+      delete data.ota;
+    } else {
+      ota.url = signed.data.signedUrl;
+    }
   }
   return json(data);
 });
