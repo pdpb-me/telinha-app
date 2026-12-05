@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#efece4">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Telinha</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+  :root {
+    --bg: #efece4; --card: #fbfaf6; --ink: #1b1a17; --muted: #6b675d; --line: #d9d4c7;
+    --paper: #e6e3da; --accent: #1b1a17; --ok: #3f7d4e; --warn: #a3542b;
+    --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 var(--font); }
+  main { max-width: 760px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px 40px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
+  h1 { font-size: 26px; margin: 0; letter-spacing: -0.02em; }
+  h2 { font-size: 18px; margin: 0 0 10px; }
+  .status { font-size: 13px; color: var(--muted); text-align: right; }
+  .status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 5px; vertical-align: 1px; }
+  .status.on .dot { background: var(--ok); }
+  .status.off .dot { background: var(--warn); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  label, .lab { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+  input[type=email], input[type=password], input[type=text], input[type=datetime-local], input[type=number], textarea, select {
+    width: 100%; font: inherit; font-size: 17px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
+  }
+  textarea { resize: vertical; min-height: 64px; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 10px 14px; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; width: 100%; padding: 14px; font-size: 17px; margin-top: 16px; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .msg { min-height: 1.4em; font-size: 14px; margin: 10px 0 0; color: var(--muted); }
+  .msg.err { color: var(--warn); }
+  .msg.good { color: var(--ok); }
+  nav { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; }
+  nav button { flex: 1 0 auto; border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 15px; }
+  nav button[aria-current=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { border-radius: 999px; padding: 8px 12px; font-size: 15px; }
+  .seg button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  /* The screen preview: the hub draws the header line, the app sends the 696 x 200 picture under it */
+  .screen { background: var(--paper); border: 10px solid #2b2a27; border-radius: 12px; padding: 8px 10px 10px; }
+  .screen .hdr { text-align: center; font-size: 13px; color: #222; height: 18px; }
+  .screen canvas { display: block; width: 100%; aspect-ratio: 696 / 200; image-rendering: pixelated; touch-action: none; }
+  .tools { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .tools button { flex: 1 1 0; padding: 8px 4px; font-size: 14px; white-space: nowrap; }
+  .tools button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .emojis { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .emojis button { font-size: 22px; padding: 4px 8px; line-height: 1.2; border-radius: 8px; }
+  .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .item { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .item:first-child { border-top: 0; padding-top: 0; }
+  .item canvas { width: 100%; aspect-ratio: 696 / 200; image-rendering: pixelated; background: var(--paper); border-radius: 6px; }
+  .item .meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+  .item .meta .sub { color: var(--muted); }
+  .item.gone { opacity: 0.45; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--line); margin-right: 6px; }
+  .tag.now { background: var(--ink); color: #fff; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row input[type=number] { width: 90px; }
+  .switch { display: flex; align-items: center; gap: 10px; font-weight: 600; margin: 4px 0; color: var(--ink); font-size: 16px; }
+  .switch input { width: 22px; height: 22px; }
+  .link { word-break: break-all; font-size: 14px; background: #fff; border: 1px dashed var(--line); padding: 10px; border-radius: 10px; }
+  footer { text-align: center; font-size: 13px; color: var(--muted); margin-top: 24px; }
+  footer button { border: 0; background: none; color: var(--muted); text-decoration: underline; padding: 4px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Telinha</h1>
+    <div id="hub-status" class="status" hidden><span class="dot"></span><span id="hub-status-text"></span></div>
+  </header>
+
+  <!-- Login -->
+  <section id="v-login" class="card" hidden>
+    <h2>Entrar</h2>
+    <form id="f-login">
+      <label for="l-email">E-mail</label>
+      <input id="l-email" type="email" autocomplete="username" required>
+      <label for="l-pass">Senha</label>
+      <input id="l-pass" type="password" autocomplete="current-password" required>
+      <button class="primary" type="submit">Entrar</button>
+    </form>
+    <p id="l-msg" class="msg"></p>
+  </section>
+
+  <!-- First time, from an invite link -->
+  <section id="v-join" class="card" hidden>
+    <h2 id="j-title">Boas-vindas à telinha!</h2>
+    <p class="hint">Crie sua conta: é só uma vez. Depois o app fica conectado neste celular.</p>
+    <form id="f-join">
+      <label for="j-email">Seu e-mail</label>
+      <input id="j-email" type="email" autocomplete="username" required>
+      <label for="j-pass">Escolha uma senha (8 letras ou mais)</label>
+      <input id="j-pass" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="primary" type="submit">Criar conta</button>
+    </form>
+    <p id="j-msg" class="msg"></p>
+    <footer><button id="j-have">Já tenho conta</button></footer>
+  </section>
+
+  <!-- Logged in but not a member -->
+  <section id="v-noaccess" class="card" hidden>
+    <h2>Esta conta ainda não tem acesso</h2>
+    <p class="hint">Peça um convite para quem te deu a telinha.</p>
+  </section>
+
+  <!-- The app -->
+  <section id="v-app" hidden>
+    <nav>
+      <button data-tab="write" aria-current="true">Escrever</button>
+      <button data-tab="list">Na telinha</button>
+      <button data-tab="plants">Plantas</button>
+      <button data-tab="invite" hidden>Convidar</button>
+    </nav>
+
+    <div id="t-write">
+      <div class="card">
+        <div class="screen">
+          <div class="hdr" id="pv-hdr"></div>
+          <canvas id="pv" width="696" height="200" aria-label="Como vai aparecer na telinha. Desenhe aqui com o dedo."></canvas>
+        </div>
+        <div class="tools">
+          <button id="tool-pen" aria-pressed="true">✏️ Caneta</button>
+          <button id="tool-eraser" aria-pressed="false">🧽 Borracha</button>
+          <button id="tool-undo">↩️ Desfazer</button>
+          <button id="tool-clear">🗑️ Limpar</button>
+        </div>
+        <p class="hint">Desenhe na tela acima, escreva abaixo, ou os dois.</p>
+        <label for="txt">Texto</label>
+        <textarea id="txt" maxlength="120" rows="2" placeholder="ex.: levar o guarda-chuva ☂️"></textarea>
+        <div class="emojis" id="emojis"></div>
+
+        <span class="lab">Quando aparece</span>
+        <div class="seg" id="when">
+          <button data-v="now" aria-pressed="true">Agora</button>
+          <button data-v="evening" aria-pressed="false">Hoje 18h</button>
+          <button data-v="morning" aria-pressed="false">Amanhã 7h</button>
+          <button data-v="pick" aria-pressed="false">Outra hora</button>
+        </div>
+        <input id="when-at" type="datetime-local" hidden style="margin-top:8px">
+
+        <span class="lab">Até quando</span>
+        <div class="seg" id="until">
+          <button data-v="press" aria-pressed="true">Até apertar um botão</button>
+          <button data-v="day" aria-pressed="false">Até o fim do dia</button>
+          <button data-v="2h" aria-pressed="false">Por 2 horas</button>
+        </div>
+
+        <div id="hub-pick" hidden>
+          <label for="hub">Para qual telinha</label>
+          <select id="hub"></select>
+        </div>
+
+        <button class="primary" id="send">Enviar para a telinha</button>
+        <p id="w-msg" class="msg"></p>
+      </div>
+    </div>
+
+    <div id="t-list" hidden>
+      <div class="card">
+        <h2>Mensagens</h2>
+        <p class="hint">A telinha mostra uma mensagem por vez: a mais nova. Ela chega em até 5 minutos e some quando alguém aperta um botão da telinha.</p>
+        <div id="list"></div>
+      </div>
+    </div>
+
+    <div id="t-plants" hidden>
+      <div class="card">
+        <h2>Lembrete de regar as plantas 🌱</h2>
+        <label class="switch"><input type="checkbox" id="p-on"> Lembrar de regar as plantas de dentro</label>
+        <span class="lab">A cada quantos dias</span>
+        <div class="row"><input type="number" id="p-days" min="1" max="60" step="1" value="7"><span>dias</span></div>
+        <p id="p-next" class="hint"></p>
+        <button class="primary" id="p-watered">💧 Reguei hoje</button>
+        <p id="p-msg" class="msg"></p>
+        <p class="hint">Quando chega o dia, a telinha mostra “REGUE AS PLANTAS” à noite, até você tocar em “Reguei hoje”. As plantas do terraço a telinha já acompanha sozinha pela chuva.</p>
+      </div>
+    </div>
+
+    <div id="t-invite" hidden>
+      <div class="card">
+        <h2>Convidar alguém</h2>
+        <label for="i-name">Nome</label>
+        <input id="i-name" type="text" maxlength="40" placeholder="Luisa">
+        <span class="lab">As mensagens dessa pessoa aparecem como</span>
+        <div class="seg" id="i-role">
+          <button data-v="luisa" aria-pressed="true">“lembrete”</button>
+          <button data-v="pedro" aria-pressed="false">“recado do Pedro”</button>
+        </div>
+        <button class="primary" id="i-make">Criar link de convite</button>
+        <p id="i-msg" class="msg"></p>
+        <div id="i-out" hidden>
+          <p class="hint">Mande este link só para ela. Funciona uma vez, por 7 dias.</p>
+          <div class="link" id="i-link"></div>
+          <div class="tools"><button id="i-share">Compartilhar</button><button id="i-copy">Copiar</button></div>
+        </div>
+      </div>
+    </div>
+
+    <footer><span id="who"></span> · <button id="logout">Sair</button></footer>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+"use strict";
+// Supabase project shared with home-sensing; the publishable key is public by design (access is by login + RLS)
+const SUPABASE_URL = "https://kaldnqbfgbglhvoummxg.supabase.co";
+const SUPABASE_KEY = "sb_publishable_aTP3lF5WX0hwv7i_otntRA_c_Mtm29V";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+
+// ---------- The picture the hub shows: 696 x 200, 1 bit per pixel, 87 bytes per row, MSB = left, 1 = black ----------
+const W = 696, H = 200, STRIDE = 87;
+const MSG_FONT = '"Inter"';                       // keep the same family as the hub's own UI
+const EMOJI_FONT = '"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
+const PEN = 4, ERASER = 20, PAD_X = 12, PAD_Y = 6, MAX_PX = 86, MIN_PX = 24, LINE = 1.18, MAX_LINES = 4;
+const INK = [27, 26, 23], PAPER = [230, 227, 218];
+const EMOJIS = ["❤️", "😘", "😂", "🎂", "🎉", "☂️", "🌧️", "☀️", "🧥", "🌱", "💧", "🔑", "🍰", "☕", "🛒", "💊", "🗑️", "🐱"];
+
+const ed = { tool: "pen", strokes: [], stroke: null, text: new Uint8Array(W * H), draw: new Uint8Array(W * H), fits: true };
+const mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
+const textCv = mk(), emojiCv = mk(), drawCv = mk();
+const tctx = textCv.getContext("2d", { willReadFrequently: true });
+const ectx = emojiCv.getContext("2d", { willReadFrequently: true });
+const dctx = drawCv.getContext("2d", { willReadFrequently: true });
+
+const isEmoji = (s) => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(s);
+function graphemes(s) {
+  if (window.Intl && Intl.Segmenter) return Array.from(new Intl.Segmenter("pt-BR").segment(s), (p) => p.segment);
+  return Array.from(s);
+}
+// A line as runs of plain text and single emoji
+function runs(line) {
+  const out = [];
+  for (const g of graphemes(line)) {
+    const e = isEmoji(g);
+    if (!e && out.length && !out[out.length - 1].e) out[out.length - 1].s += g;
+    else out.push({ s: g, e });
+  }
+  return out;
+}
+function widthOf(line, px) {
+  let w = 0;
+  for (const r of runs(line)) {
+    tctx.font = r.e ? `${px}px ${EMOJI_FONT}` : `700 ${px}px ${MSG_FONT}`;
+    w += tctx.measureText(r.s).width;
+  }
+  return w;
+}
+function wrap(text, px, maxW) {
+  const lines = [];
+  for (const para of text.split("\n")) {
+    let cur = "";
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      const t = cur ? cur + " " + word : word;
+      if (!cur || widthOf(t, px) <= maxW) cur = t; else { lines.push(cur); cur = word; }
+    }
+    lines.push(cur);
+  }
+  return lines;
+}
+
+// Text: black, centred, as big as fits. Letters are thresholded; emoji are dithered so faces stay readable.
+function renderText() {
+  tctx.clearRect(0, 0, W, H);
+  ectx.clearRect(0, 0, W, H);
+  ed.text.fill(0);
+  ed.fits = true;
+  const text = $("txt").value.trim();
+  if (!text) return;
+  let px = MAX_PX, lines;
+  for (; px >= MIN_PX; px -= 2) {
+    lines = wrap(text, px, W - 2 * PAD_X);
+    if (lines.length <= MAX_LINES && lines.length * px * LINE <= H - 2 * PAD_Y && lines.every((l) => widthOf(l, px) <= W - 2 * PAD_X)) break;
+  }
+  if (px < MIN_PX) { px = MIN_PX; ed.fits = false; }
+  const top = (H - lines.length * px * LINE) / 2;
+  lines.forEach((line, i) => {
+    const base = Math.round(top + i * px * LINE + px * 0.92);
+    let x = (W - widthOf(line, px)) / 2;
+    for (const r of runs(line)) {
+      const ctx = r.e ? ectx : tctx;
+      ctx.font = r.e ? `${px}px ${EMOJI_FONT}` : `700 ${px}px ${MSG_FONT}`;
+      ctx.fillStyle = "#000";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(r.s, x, base);
+      tctx.font = ctx.font;
+      x += tctx.measureText(r.s).width;
+    }
+  });
+  const t = tctx.getImageData(0, 0, W, H).data;
+  const e = ectx.getImageData(0, 0, W, H).data;
+  // Emoji on white, gamma 1.8, Floyd-Steinberg
+  const g = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const a = e[i * 4 + 3] / 255;
+    const lum = 0.3 * e[i * 4] + 0.59 * e[i * 4 + 1] + 0.11 * e[i * 4 + 2];
+    g[i] = 255 * Math.pow((lum * a + 255 * (1 - a)) / 255, 1.8);
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, o = g[i], v = o < 128 ? 0 : 255, q = o - v;
+    g[i] = v;
+    if (x + 1 < W) g[i + 1] += q * 7 / 16;
+    if (y + 1 < H) { if (x) g[i + W - 1] += q * 3 / 16; g[i + W] += q * 5 / 16; if (x + 1 < W) g[i + W + 1] += q / 16; }
+  }
+  // Plus an outline round each emoji, so a pale one (a cake, a cloud) still has a shape
+  const inE = (x, y) => x >= 0 && x < W && y >= 0 && y < H && e[(y * W + x) * 4 + 3] >= 128;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    const edge = inE(x, y) && (!inE(x - 1, y) || !inE(x + 1, y) || !inE(x, y - 1) || !inE(x, y + 1));
+    ed.text[i] = t[i * 4 + 3] >= 128 || g[i] === 0 || edge ? 1 : 0;
+  }
+}
+
+function renderDrawing() {
+  dctx.clearRect(0, 0, W, H);
+  dctx.lineCap = dctx.lineJoin = "round";
+  for (const s of ed.strokes.concat(ed.stroke ? [ed.stroke] : [])) {
+    dctx.globalCompositeOperation = s.erase ? "destination-out" : "source-over";
+    dctx.lineWidth = s.erase ? ERASER : PEN;
+    dctx.strokeStyle = "#000";
+    dctx.beginPath();
+    s.pts.forEach(([x, y], i) => (i ? dctx.lineTo(x, y) : dctx.moveTo(x, y)));
+    if (s.pts.length === 1) dctx.lineTo(s.pts[0][0] + 0.1, s.pts[0][1]);
+    dctx.stroke();
+  }
+  dctx.globalCompositeOperation = "source-over";
+  const d = dctx.getImageData(0, 0, W, H).data;
+  for (let i = 0; i < W * H; i++) ed.draw[i] = d[i * 4 + 3] >= 128 ? 1 : 0;
+}
+
+function paint(canvas, isBlack) {
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) {
+    const c = isBlack(i) ? INK : PAPER;
+    img.data[i * 4] = c[0]; img.data[i * 4 + 1] = c[1]; img.data[i * 4 + 2] = c[2]; img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+const paintEditor = () => paint($("pv"), (i) => ed.text[i] || ed.draw[i]);
+const isEmpty = () => !ed.text.includes(1) && !ed.draw.includes(1);
+
+function pack() {
+  const bytes = new Uint8Array(STRIDE * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    if (ed.text[i] || ed.draw[i]) bytes[y * STRIDE + (x >> 3)] |= 0x80 >> (x & 7);
+  }
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 4096) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 4096));
+  return btoa(bin);
+}
+function paintPacked(canvas, b64) {
+  let bytes;
+  try { bytes = atob(b64); } catch { return; }
+  if (bytes.length !== STRIDE * H) return;
+  paint(canvas, (i) => bytes.charCodeAt(Math.floor(i / W) * STRIDE + ((i % W) >> 3)) & (0x80 >> ((i % W) & 7)));
+}
+
+// ---------- State ----------
+const st = { user: null, me: null, members: new Map(), hubs: [], hubId: null, tab: "write", when: "now", until: "press", role: "luisa", bitmaps: new Map() };
+
+const fmtTime = (d) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const fmtDay = (d) => {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const day = new Date(d); day.setHours(0, 0, 0, 0);
+  const diff = Math.round((day - today) / 864e5);
+  if (diff === 0) return "hoje";
+  if (diff === 1) return "amanhã";
+  if (diff === -1) return "ontem";
+  return d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+};
+const fmtWhen = (d) => `${fmtDay(d)} às ${fmtTime(d)}`;
+function ago(d) {
+  const m = Math.round((Date.now() - d) / 60000);
+  if (m < 1) return "agora";
+  if (m < 60) return `há ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `há ${h} h`;
+  return `desde ${fmtWhen(d)}`;
+}
+function setMsg(id, text, kind) { $(id).textContent = text || ""; $(id).className = "msg" + (kind ? " " + kind : ""); }
+
+function showView(v) {
+  for (const id of ["v-login", "v-join", "v-noaccess", "v-app"]) $(id).hidden = id !== v;
+}
+function showTab(t) {
+  st.tab = t;
+  document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === t));
+  for (const id of ["write", "list", "plants", "invite"]) $("t-" + id).hidden = id !== t;
+  if (t === "list") loadList();
+  if (t === "plants") loadPlants();
+}
+
+// ---------- When the message shows, and until when ----------
+function showAt() {
+  const d = new Date();
+  if (st.when === "evening") { d.setHours(18, 0, 0, 0); return d; }
+  if (st.when === "morning") { d.setDate(d.getDate() + 1); d.setHours(7, 0, 0, 0); return d; }
+  if (st.when === "pick" && $("when-at").value) return new Date($("when-at").value);
+  return null;  // now
+}
+function expiresAt(from) {
+  const start = from || new Date();
+  if (st.until === "2h") return new Date(start.getTime() + 2 * 3600e3);
+  if (st.until === "day") { const d = new Date(start); d.setHours(23, 59, 0, 0); return d; }
+  return null;
+}
+function updateHeader() {
+  const at = showAt() || new Date();
+  const label = st.me?.role === "pedro" ? "recado do Pedro" : "lembrete";
+  $("pv-hdr").textContent = `${label} · ${fmtTime(at)}`;
+  const ev = document.querySelector('#when [data-v="evening"]');
+  ev.disabled = new Date().getHours() >= 18;
+}
+function segment(id, key, after) {
+  $(id).addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    st[key] = b.dataset.v;
+    $(id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    if (after) after();
+  });
+}
+
+// ---------- Editor events ----------
+let textTimer = null;
+function onText() {
+  clearTimeout(textTimer);
+  textTimer = setTimeout(() => {
+    renderText(); paintEditor();
+    if (!ed.fits) setMsg("w-msg", "Texto longo demais: o fim pode ficar cortado.", "err");
+    else if ($("w-msg").classList.contains("err")) setMsg("w-msg", "");
+  }, 120);
+}
+function setupEditor() {
+  const pv = $("pv");
+  const pt = (e) => { const r = pv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+  pv.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    try { pv.setPointerCapture(e.pointerId); } catch {}
+    ed.stroke = { erase: ed.tool === "eraser", pts: [pt(e)] };
+    renderDrawing(); paintEditor();
+  });
+  pv.addEventListener("pointermove", (e) => {
+    if (!ed.stroke) return;
+    for (const ce of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e])) ed.stroke.pts.push(pt(ce));
+    renderDrawing(); paintEditor();
+  });
+  const end = () => { if (!ed.stroke) return; ed.strokes.push(ed.stroke); ed.stroke = null; renderDrawing(); paintEditor(); };
+  pv.addEventListener("pointerup", end);
+  pv.addEventListener("pointercancel", end);
+  const tool = (t) => { ed.tool = t; $("tool-pen").setAttribute("aria-pressed", t === "pen"); $("tool-eraser").setAttribute("aria-pressed", t === "eraser"); };
+  $("tool-pen").onclick = () => tool("pen");
+  $("tool-eraser").onclick = () => tool("eraser");
+  $("tool-undo").onclick = () => { ed.strokes.pop(); renderDrawing(); paintEditor(); };
+  $("tool-clear").onclick = () => { ed.strokes = []; $("txt").value = ""; renderDrawing(); renderText(); paintEditor(); setMsg("w-msg", ""); };
+  $("txt").addEventListener("input", onText);
+  for (const em of EMOJIS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = em; b.setAttribute("aria-label", "Inserir " + em);
+    b.onclick = () => {
+      const ta = $("txt"), s = ta.selectionStart ?? ta.value.length, e2 = ta.selectionEnd ?? ta.value.length;
+      if (ta.value.length + em.length > 120) return;
+      ta.value = ta.value.slice(0, s) + em + ta.value.slice(e2);
+      ta.selectionStart = ta.selectionEnd = s + em.length;
+      onText();
+    };
+    $("emojis").append(b);
+  }
+  segment("when", "when", () => { $("when-at").hidden = st.when !== "pick"; updateHeader(); });
+  segment("until", "until");
+  $("when-at").addEventListener("input", updateHeader);
+  $("hub").addEventListener("change", () => { st.hubId = $("hub").value; refreshStatus(); });
+  $("send").onclick = send;
+  renderText(); renderDrawing(); paintEditor(); updateHeader();
+  setInterval(updateHeader, 30e3);
+  // Canvas text uses a fallback font until Inter has arrived
+  document.fonts.load(`700 40px ${MSG_FONT}`).then(() => { renderText(); paintEditor(); });
+}
+
+async function send() {
+  renderText(); renderDrawing(); paintEditor();
+  if (isEmpty()) return setMsg("w-msg", "Escreva ou desenhe alguma coisa primeiro.", "err");
+  const at = showAt();
+  if (st.when === "pick" && !at) return setMsg("w-msg", "Escolha a data e a hora.", "err");
+  if (at && at < new Date(Date.now() - 60e3)) return setMsg("w-msg", "Essa hora já passou.", "err");
+  const exp = expiresAt(at);
+  $("send").disabled = true;
+  setMsg("w-msg", "Enviando…");
+  const row = { hub_id: st.hubId, bitmap: pack(), preview: $("txt").value.trim().slice(0, 300) || "(desenho)" };
+  if (at) row.show_at = at.toISOString();
+  if (exp) row.expires_at = exp.toISOString();
+  const { error } = await db.from("telinha_messages").insert(row);
+  $("send").disabled = false;
+  if (error) return setMsg("w-msg", "Não foi: " + error.message, "err");
+  ed.strokes = []; $("txt").value = ""; renderText(); renderDrawing(); paintEditor();
+  setMsg("w-msg", at ? `Agendada para ${fmtWhen(at)}.` : "Enviada! Aparece na telinha em até 5 minutos.", "good");
+}
+
+// ---------- Hub status ----------
+async function loadHubs() {
+  const { data, error } = await db.from("telinha_hubs").select("id, name, timezone, poll_s, last_seen_at, fw_version").order("id");
+  if (error) throw error;
+  st.hubs = data;
+  if (!st.hubId || !data.some((h) => h.id === st.hubId)) st.hubId = (data.find((h) => h.id === "luisa") || data[0])?.id || null;
+  $("hub").innerHTML = data.map((h) => `<option value="${h.id}">${h.name}</option>`).join("");
+  $("hub").value = st.hubId;
+  $("hub-pick").hidden = !(st.me?.is_admin && data.length > 1);
+  refreshStatus();
+}
+function refreshStatus() {
+  const hub = st.hubs.find((h) => h.id === st.hubId);
+  const box = $("hub-status");
+  box.hidden = !hub;
+  if (!hub) return;
+  const seen = hub.last_seen_at ? new Date(hub.last_seen_at) : null;
+  const fresh = seen && Date.now() - seen < (hub.poll_s * 3 + 120) * 1000;
+  box.className = "status " + (fresh ? "on" : "off");
+  $("hub-status-text").textContent = !seen ? "telinha ainda não conectou" : fresh ? `telinha conectada · ${ago(seen)}` : `telinha sem contato ${ago(seen)}`;
+}
+
+// ---------- Messages list ----------
+async function loadList() {
+  if (!st.hubId) return;
+  const { data, error } = await db.from("telinha_messages")
+    .select("id, author, kind, preview, created_at, show_at, expires_at, deleted_at, seen_at")
+    .eq("hub_id", st.hubId).order("show_at", { ascending: false }).limit(25);
+  if (error) return ($("list").textContent = "Não deu para carregar: " + error.message);
+  const missing = data.filter((m) => !st.bitmaps.has(m.id)).map((m) => m.id);
+  if (missing.length) {
+    const res = await db.from("telinha_messages").select("id, bitmap").in("id", missing);
+    for (const m of res.data || []) st.bitmaps.set(m.id, m.bitmap);
+  }
+  // Same rule as the hub's poll: newest that is due, not expired, not deleted, and newer than anything cleared
+  const now = Date.now();
+  const clearedUpTo = Math.max(0, ...data.filter((m) => m.seen_at).map((m) => Date.parse(m.show_at)));
+  const live = (m) => !m.deleted_at && !m.seen_at && Date.parse(m.show_at) <= now && (!m.expires_at || Date.parse(m.expires_at) > now) && Date.parse(m.show_at) > clearedUpTo;
+  const current = data.find(live);
+  const hub = st.hubs.find((h) => h.id === st.hubId);
+  const arrived = current && hub?.last_seen_at && Date.parse(hub.last_seen_at) >= Date.parse(current.show_at);
+  $("list").innerHTML = "";
+  if (!data.length) $("list").innerHTML = '<p class="hint">Nenhuma mensagem ainda.</p>';
+  for (const m of data) {
+    const show = new Date(m.show_at);
+    let tag = "", gone = false;
+    if (m.deleted_at) { tag = "apagada"; gone = true; }
+    else if (m === current) tag = arrived ? "na telinha" : "a caminho";
+    else if (m.seen_at) { tag = `vista ${fmtWhen(new Date(m.seen_at))}`; gone = true; }
+    else if (Date.parse(m.show_at) > now) tag = `agendada · ${fmtWhen(show)}`;
+    else if (m.expires_at && Date.parse(m.expires_at) <= now) { tag = "expirou"; gone = true; }
+    else { tag = "substituída"; gone = true; }
+    const who = st.members.get(m.author)?.name || "?";
+    const mine = m.author === st.user.id || st.me?.is_admin;
+    const canDelete = mine && !m.deleted_at && !m.seen_at && !(m.expires_at && Date.parse(m.expires_at) <= now);
+    const el = document.createElement("div");
+    el.className = "item" + (gone ? " gone" : "");
+    el.innerHTML = `<canvas width="${W}" height="${H}"></canvas>
+      <div class="meta"><div><span class="tag ${m === current ? "now" : ""}"></span><span class="sub"></span></div>
+      ${canDelete ? '<button type="button">Apagar</button>' : ""}</div>`;
+    el.querySelector(".tag").textContent = tag;
+    el.querySelector(".sub").textContent = `${who} · ${fmtWhen(show)}${m.expires_at ? " · até " + fmtTime(new Date(m.expires_at)) : ""}`;
+    paintPacked(el.querySelector("canvas"), st.bitmaps.get(m.id) || "");
+    const btn = el.querySelector("button");
+    if (btn) btn.onclick = async () => {
+      btn.disabled = true;
+      const { error: e } = await db.rpc("telinha_delete_message", { p_id: m.id });
+      if (e) { btn.disabled = false; alertInline(el, "Não deu: " + e.message); } else loadList();
+    };
+    $("list").append(el);
+  }
+}
+function alertInline(el, text) { const p = document.createElement("p"); p.className = "msg err"; p.textContent = text; el.append(p); }
+
+// ---------- Plants ----------
+let plant = null;
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+async function loadPlants() {
+  const { data, error } = await db.from("telinha_plants").select("hub_id, enabled, every_days, last_watered").eq("hub_id", st.hubId).maybeSingle();
+  if (error || !data) return setMsg("p-msg", "Não deu para carregar.", "err");
+  plant = data;
+  $("p-on").checked = data.enabled;
+  $("p-days").value = data.every_days;
+  showPlantNext();
+}
+function showPlantNext() {
+  const on = $("p-on").checked;
+  $("p-days").disabled = !on;
+  $("p-watered").disabled = !on;
+  if (!on || !plant?.last_watered) return ($("p-next").textContent = on ? "" : "Desligado.");
+  const last = new Date(plant.last_watered + "T12:00:00");
+  const next = new Date(last.getTime() + Number($("p-days").value) * 864e5);
+  const due = next <= new Date();
+  $("p-next").textContent = `Última rega: ${fmtDay(last)}. ` + (due ? "Já está na hora de regar!" : `Próximo lembrete: ${fmtDay(next)}, à noite.`);
+}
+async function savePlants(patch, okText) {
+  const { data, error } = await db.from("telinha_plants").update(patch).eq("hub_id", st.hubId).select("hub_id, enabled, every_days, last_watered").maybeSingle();
+  if (error || !data) return setMsg("p-msg", "Não salvou: " + (error?.message || "sem acesso"), "err");
+  plant = data;
+  showPlantNext();
+  setMsg("p-msg", okText, "good");
+}
+function setupPlants() {
+  $("p-on").onchange = () => {
+    const patch = { enabled: $("p-on").checked };
+    if (patch.enabled && !plant?.last_watered) patch.last_watered = todayISO();
+    savePlants(patch, patch.enabled ? "Lembrete ligado." : "Lembrete desligado.");
+  };
+  $("p-days").onchange = () => {
+    const n = Math.min(60, Math.max(1, Math.round(Number($("p-days").value) || 7)));
+    $("p-days").value = n;
+    savePlants({ every_days: n }, `A cada ${n} dias.`);
+  };
+  $("p-watered").onclick = () => savePlants({ last_watered: todayISO() }, "Anotado! 💧");
+}
+
+// ---------- Invites (admin) ----------
+function setupInvite() {
+  segment("i-role", "role");
+  $("i-make").onclick = async () => {
+    const name = $("i-name").value.trim();
+    if (!name) return setMsg("i-msg", "Escreva o nome.", "err");
+    $("i-make").disabled = true;
+    const { data, error } = await db.rpc("telinha_create_invite", { p_name: name, p_role: st.role, p_admin: false });
+    $("i-make").disabled = false;
+    if (error) return setMsg("i-msg", "Não deu: " + error.message, "err");
+    const link = location.origin + location.pathname + "#convite=" + data;
+    $("i-link").textContent = link;
+    $("i-out").hidden = false;
+    setMsg("i-msg", "");
+    $("i-share").onclick = () => navigator.share?.({ title: "Telinha", text: `Oi ${name}! Abra este link no seu celular para entrar na telinha:`, url: link }).catch(() => {});
+    $("i-copy").onclick = () => navigator.clipboard?.writeText(link).then(() => setMsg("i-msg", "Copiado.", "good"));
+    $("i-share").hidden = !navigator.share;
+  };
+}
+
+// ---------- Login and invite links ----------
+const inviteCode = () => (location.hash.match(/convite=([0-9a-f]{24})/i) || [])[1] || null;
+
+async function afterLogin(session) {
+  st.user = session.user;
+  const { data: members, error } = await db.from("telinha_members").select("user_id, name, role, is_admin");
+  if (error) { showView("v-login"); return setMsg("l-msg", "Erro: " + error.message, "err"); }
+  st.members = new Map(members.map((m) => [m.user_id, m]));
+  st.me = st.members.get(st.user.id) || null;
+  if (!st.me) return showView("v-noaccess");
+  $("who").textContent = st.me.name;
+  document.querySelector('nav [data-tab="invite"]').hidden = !st.me.is_admin;
+  showView("v-app");
+  updateHeader();
+  try { await loadHubs(); } catch (e) { setMsg("w-msg", "Não deu para ver a telinha: " + e.message, "err"); }
+  showTab(st.tab);
+}
+
+async function start() {
+  setupEditor(); setupPlants(); setupInvite();
+  document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+  $("f-login").onsubmit = async (e) => {
+    e.preventDefault();
+    setMsg("l-msg", "Entrando…");
+    const { data, error } = await db.auth.signInWithPassword({ email: $("l-email").value.trim(), password: $("l-pass").value });
+    if (error) return setMsg("l-msg", error.message === "Invalid login credentials" ? "E-mail ou senha errados." : error.message, "err");
+    setMsg("l-msg", "");
+    afterLogin(data.session);
+  };
+  $("f-join").onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $("j-email").value.trim(), password = $("j-pass").value;
+    setMsg("j-msg", "Criando…");
+    let res;
+    try {
+      res = await fetch(SUPABASE_URL + "/functions/v1/telinha-join", {
+        method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY },
+        body: JSON.stringify({ code: inviteCode(), email, password }),
+      }).then((r) => r.json());
+    } catch (err) { return setMsg("j-msg", "Sem conexão. Tente de novo.", "err"); }
+    if (!res.ok) return setMsg("j-msg", res.error || "Não deu.", "err");
+    history.replaceState(null, "", location.pathname);
+    const { data, error } = await db.auth.signInWithPassword({ email, password });
+    if (error) { showView("v-login"); return setMsg("l-msg", "Conta criada. Agora entre com seu e-mail e senha.", "good"); }
+    afterLogin(data.session);
+  };
+  $("j-have").onclick = () => { history.replaceState(null, "", location.pathname); showView("v-login"); };
+  $("logout").onclick = async () => { await db.auth.signOut(); location.reload(); };
+
+  const { data: { session } } = await db.auth.getSession();
+  if (inviteCode()) {
+    showView("v-join");
+  } else if (session) {
+    afterLogin(session);
+  } else {
+    showView("v-login");
+  }
+  setInterval(async () => {
+    if ($("v-app").hidden || document.hidden) return;
+    try { await loadHubs(); } catch {}
+    if (st.tab === "list") loadList();
+  }, 60e3);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("v-app").hidden) { loadHubs().catch(() => {}); if (st.tab === "list") loadList(); } });
+}
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+start();
+</script>
+</body>
+</html>
