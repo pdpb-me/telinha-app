@@ -1,5 +1,5 @@
 // Network first, so a new version shows up at once; the cached copy only opens the app when offline.
-const CACHE = "telinha-v2";
+const CACHE = "telinha-v3";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {

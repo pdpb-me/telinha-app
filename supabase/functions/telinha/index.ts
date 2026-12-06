@@ -12,7 +12,10 @@
 //     "tin": 21.4, "rin": 52, "tout": 9.8, "rout": 81, "co2": 870,       // optional readings, stored per poll
 //     "heap": 180000, "heapmin": 150000, "heapblk": 90000, "psram": 7900000,
 //     "boots": 12, "rst": "poweron", "stk": 2400,                         // optional health, stored per poll
-//     "n1rx", "n1lost", "n2rx", "n2lost", "wdis", "pfail", "ffail", "rerr" }   // counters since boot
+//     "n1rx", "n1lost", "n2rx", "n2lost", "wdis", "pfail", "ffail", "rerr",    // counters since boot
+//     "adv": "abrir", "advtxt": "ABRA", "advwhy": "...",                  // v1.1: advice as on the screen
+//     "n1age": 40, "n1rssi": -70, "n2age": 200, "n2rssi": -82,           // v1.1: s since each node's last packet
+//     "hubmv": 4010, "n1mv": 3900, "n2mv": 3850 }                          // v1.1: battery mV, only if measured
 //
 // Response 200:
 //   { "msg": 12 | null,           // message to show; null = show none
@@ -58,10 +61,14 @@ Deno.serve(async (req) => {
   // Status and readings go to the database as text; it keeps only plain numbers
   const status: Record<string, string> = {};
   for (const k of ["fw", "rst", "rssi", "up", "tin", "rin", "tout", "rout", "co2", "heap", "heapmin", "heapblk", "psram", "boots", "stk",
-                   "n1rx", "n1lost", "n2rx", "n2lost", "wdis", "pfail", "ffail", "rerr"]) {
+                   "n1rx", "n1lost", "n2rx", "n2lost", "wdis", "pfail", "ffail", "rerr",
+                   "n1age", "n2age", "n1rssi", "n2rssi", "hubmv", "n1mv", "n2mv"]) {
     const v = body[k];
     if (typeof v === "number" && Number.isFinite(v)) status[k] = String(Math.round(v * 100) / 100);
     else if ((k === "fw" || k === "rst") && typeof v === "string") status[k] = v.slice(0, 40);
+  }
+  for (const [k, n] of [["adv", 16], ["advtxt", 40], ["advwhy", 100]] as const) {
+    if (typeof body[k] === "string") status[k] = (body[k] as string).slice(0, n);
   }
 
   const { data, error } = await db.rpc("telinha_poll", {

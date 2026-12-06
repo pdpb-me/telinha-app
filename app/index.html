@@ -70,6 +70,20 @@
   .sdot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .co2row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; background: var(--chip); border-radius: 16px; padding: 12px 14px; }
   .co2row .big { font-size: 20px; font-weight: 600; }
+  .adv { display: flex; align-items: center; gap: 14px; }
+  .adv .ico { width: 56px; height: 56px; border-radius: 16px; background: var(--chip); display: grid; place-items: center; flex: none; color: var(--ink); }
+  .adv h2 { font-size: 22px; letter-spacing: -0.02em; }
+  .adv .why { font-size: 15px; margin-top: 2px; }
+  .adv .when { font-size: 12px; color: var(--faint); margin-top: 6px; }
+  #adv-card.go { background: #e9f6ec; }
+  #adv-card.go .ico { background: #fff; color: #0b7a1d; }
+  .devs { display: grid; gap: 2px; }
+  .dev { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .dev:first-child { border-top: 0; padding-top: 0; }
+  .dev .name { font-weight: 600; }
+  .dev .sub { grid-column: 1; }
+  .dev .state { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  .dev .hint { grid-column: 1 / -1; font-size: 13px; color: #9a3a1c; margin-top: 4px; }
   .today { display: flex; align-items: center; gap: 14px; }
   .today .emoji { font-size: 34px; }
   .today .t1 { font-weight: 600; font-size: 17px; }
@@ -148,7 +162,7 @@
   <header id="top" hidden>
     <h1 id="title">Casa</h1>
     <div class="head-right">
-      <div id="hub-status" class="pill" hidden><span class="dot"></span><span id="hub-status-text"></span></div>
+      <div id="hub-status" class="pill" role="button" style="cursor:pointer" hidden><span class="dot"></span><span id="hub-status-text"></span></div>
       <button class="avatar" id="avatar" aria-label="Conta"></button>
     </div>
   </header>
@@ -190,6 +204,17 @@
   <section id="v-app" hidden>
     <!-- Home -->
     <div id="t-home">
+      <div class="card" id="adv-card" hidden>
+        <div class="adv">
+          <div class="ico" id="adv-ico" aria-hidden="true"></div>
+          <div>
+            <h2 id="adv-head"></h2>
+            <div class="why" id="adv-why"></div>
+            <div class="when" id="adv-when"></div>
+          </div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-head"><h2>Agora</h2><span class="sub" id="now-age"></span></div>
         <div class="now">
@@ -232,6 +257,9 @@
       <div class="card"><div class="card-head"><h2>Temperatura</h2><div class="legend"><span><i style="background:var(--s-in)"></i>dentro</span><span><i style="background:var(--s-out)"></i>fora</span></div></div><div class="chart" id="ch-temp"></div><div class="minmax" id="mm-temp"></div></div>
       <div class="card"><div class="card-head"><h2>Umidade</h2><div class="legend"><span><i style="background:var(--s-in)"></i>dentro</span><span><i style="background:var(--s-out)"></i>fora</span></div></div><div class="chart" id="ch-hum"></div><div class="minmax" id="mm-hum"></div></div>
       <div class="card"><div class="card-head"><h2>CO₂ dentro</h2><span class="sub">acima de 1000: arejar</span></div><div class="chart" id="ch-co2"></div><div class="minmax" id="mm-co2"></div></div>
+
+      <h2 style="margin:20px 2px 10px">Aparelhos</h2>
+      <div class="card" id="dev-card"><div class="devs" id="devs"></div></div>
     </div>
 
     <!-- Compose -->
@@ -636,7 +664,7 @@ async function send() {
 
 // ---------- Hub status ----------
 async function loadHubs() {
-  const { data, error } = await db.from("telinha_hubs").select("id, name, timezone, poll_s, last_seen_at, fw_version").order("id");
+  const { data, error } = await db.from("telinha_hubs").select("id, name, timezone, poll_s, last_seen_at, fw_version, rssi_dbm, adv, adv_txt, adv_why, adv_since, adv_at, n1_seen_at, n2_seen_at, n1_rssi, n2_rssi, hub_mv, n1_mv, n2_mv").order("id");
   if (error) throw error;
   st.hubs = data;
   if (!st.hubId || !data.some((h) => h.id === st.hubId)) st.hubId = (data.find((h) => h.id === "luisa") || data[0])?.id || null;
@@ -655,6 +683,8 @@ function refreshStatus() {
   box.className = "pill " + (fresh ? "on" : "off");
   $("hub-status-text").textContent = !seen ? "não conectou" : fresh ? "conectada" : `sem contato ${ago(seen)}`;
   box.title = seen ? `último contato ${fmtWhen(seen)}` : "";
+  renderAdvice(hub);
+  renderDevices(hub);
 }
 
 // ---------- Messages list ----------
@@ -974,6 +1004,85 @@ function renderCharts() {
   minMax($("mm-hum"), rows, hSeries, f0, "%");
   minMax($("mm-co2"), rows, cSeries, f0, " ppm");
 }
+// ---------- Home: the hub's own window advice, and how each device is doing ----------
+// The advice comes from the hub (same words as its screen), so the app never contradicts it.
+const WIN_OPEN = '<svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="22" height="22" rx="2"/><path d="M4 4l9 4v22l-9-4z" fill="currentColor" fill-opacity=".12"/><path d="M19 12l4 3-4 3M23 15h-7" stroke-linecap="round"/></svg>';
+const WIN_SHUT = '<svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="22" height="22" rx="2"/><path d="M15 4v22M4 15h22"/></svg>';
+const ADV = {
+  abrir:  { head: "Abra a janela", ico: WIN_OPEN, go: true },
+  fechar: { head: "Mantenha fechada", ico: WIN_SHUT },
+  ok:     { head: "Tudo certo por aqui", ico: WIN_SHUT },
+};
+function renderAdvice(hub) {
+  const card = $("adv-card");
+  const at = hub?.adv_at ? Date.parse(hub.adv_at) : 0;
+  // Older than 30 min: the hub is offline and its advice may be out of date, so show none
+  if (!hub?.adv || Date.now() - at > 30 * 60e3) { card.hidden = true; return; }
+  const a = ADV[hub.adv] || { head: hub.adv_txt || hub.adv, ico: WIN_SHUT };
+  card.hidden = false;
+  card.className = "card" + (a.go ? " go" : "");
+  $("adv-ico").innerHTML = a.ico;
+  $("adv-head").textContent = a.head;
+  $("adv-why").textContent = hub.adv_why || "";
+  $("adv-why").hidden = !hub.adv_why;
+  $("adv-when").textContent = hub.adv_since ? `desde ${fmtTime(new Date(hub.adv_since))} · o mesmo que a telinha mostra` : "o mesmo que a telinha mostra";
+}
+
+const signalWord = (r) => r == null ? null : r >= -67 ? "sinal ótimo" : r >= -75 ? "sinal bom" : r >= -85 ? "sinal fraco" : "sinal muito fraco";
+// LiPo resting voltage to a rough percentage; above 4.25 V the board is on USB
+const LIPO = [[3300, 0], [3500, 6], [3600, 15], [3700, 30], [3750, 40], [3800, 50], [3900, 65], [4000, 78], [4100, 90], [4200, 100]];
+function batteryPct(mv) {
+  if (mv <= LIPO[0][0]) return 0;
+  for (let i = 1; i < LIPO.length; i++) if (mv <= LIPO[i][0]) {
+    const [v0, p0] = LIPO[i - 1], [v1, p1] = LIPO[i];
+    return Math.round(p0 + ((mv - v0) / (v1 - v0)) * (p1 - p0));
+  }
+  return 100;
+}
+function batteryText(mv) {
+  if (mv == null) return null;
+  if (mv > 4250) return ["good", "na tomada"];
+  const p = batteryPct(mv);
+  return [p < 20 ? "serious" : "good", `bateria ${p}%`];
+}
+// The last reading that carried a field: stands in for "last packet" until the hub reports it
+function lastWith(f) { for (let i = homeRows.length - 1; i >= 0; i--) if (homeRows[i][f] != null) return homeRows[i].t; return null; }
+function renderDevices(hub) {
+  const box = $("devs");
+  if (!hub) { box.textContent = ""; return; }
+  const seen = hub.last_seen_at ? Date.parse(hub.last_seen_at) : null;
+  const hubOk = seen && Date.now() - seen < (hub.poll_s * 3 + 120) * 1000;
+  const node = (name, at, rssi, mv, field) => {
+    const t = at ? Date.parse(at) : lastWith(field);
+    const ok = t && Date.now() - t < 30 * 60e3;       // the hub shows SEM DADOS after 30 min as well
+    const bat = batteryText(mv);
+    return {
+      name,
+      sub: [t ? `último sinal ${ago(new Date(t))}` : "ainda sem sinal", ok && signalWord(rssi), bat && bat[1]].filter(Boolean).join(" · "),
+      state: ok ? (bat && bat[0] === "serious" ? ["serious", "carregue logo"] : ["good", "ok"]) : ["crit", "sem sinal"],
+      hint: t && !ok ? "Se não voltar sozinho, a bateria deve ter acabado: carregue pelo USB-C." : null,
+    };
+  };
+  const hubBat = batteryText(hub.hub_mv);
+  const rows = [
+    { name: "Telinha", sub: [seen ? `último contato ${ago(new Date(seen))}` : "ainda não conectou", hubOk && signalWord(hub.rssi_dbm)?.replace("sinal", "Wi-Fi"), hubBat && hubBat[1]].filter(Boolean).join(" · "),
+      state: hubOk ? ["good", "ok"] : ["crit", "sem contato"],
+      hint: seen && !hubOk ? "Confira se está ligada e se o Wi-Fi de casa está funcionando." : null },
+    node("Sensor de dentro", hub.n1_seen_at, hub.n1_rssi, hub.n1_mv, "tin"),
+    node("Sensor de fora", hub.n2_seen_at, hub.n2_rssi, hub.n2_mv, "tout"),
+  ];
+  box.textContent = "";
+  for (const r of rows) {
+    const d = document.createElement("div"); d.className = "dev";
+    const n = document.createElement("div"); n.className = "name"; n.textContent = r.name;
+    const sb = document.createElement("div"); sb.className = "sub"; sb.textContent = r.sub;
+    const s = document.createElement("div"); s.className = "state"; statusLine(s, r.state[1], r.state);
+    d.append(n, s, sb);
+    if (r.hint) { const h = document.createElement("div"); h.className = "hint"; h.textContent = r.hint; d.append(h); }
+    box.append(d);
+  }
+}
+
 async function loadHome(quiet) {
   if (!st.hubId || homeBusy) return;
   homeBusy = true;
@@ -982,6 +1091,7 @@ async function loadHome(quiet) {
     homeRows = await fetchReadings(st.range === "7d" ? 168 : 24);
     renderNow(homeRows);
     renderCharts();
+    renderDevices(st.hubs.find((h) => h.id === st.hubId));
   } catch (e) {
     $("now-age").textContent = "não deu para carregar";
   } finally {
@@ -1090,6 +1200,7 @@ async function start() {
   } else {
     showView("v-login");
   }
+  $("hub-status").onclick = () => { showTab("home"); setTimeout(() => $("dev-card").scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
   setInterval(async () => {
     if ($("v-app").hidden || document.hidden) return;
     try { await loadHubs(); } catch {}
