@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#efece4">
+<meta name="theme-color" content="#f5f4f0">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Telinha</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,79 +12,151 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
   :root {
-    --bg: #efece4; --card: #fbfaf6; --ink: #1b1a17; --muted: #6b675d; --line: #d9d4c7;
-    --paper: #e6e3da; --accent: #1b1a17; --ok: #3f7d4e; --warn: #a3542b;
+    --bg: #f5f4f0; --card: #ffffff; --ink: #1a1a18; --muted: #6e6a62; --faint: #a19c92; --line: #e8e5de;
+    --paper: #e6e3da; --chip: #f0eee8;
+    /* chart series: validated pair (blue = dentro, orange = fora) */
+    --s-in: #257de0; --s-out: #f47230; --grid: #eeebe4;
+    /* status: always with a word next to it */
+    --good: #0aac23; --warn: #fbb315; --serious: #f18a59; --crit: #dc3c3d;
     --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --r: 20px; --shadow: 0 1px 2px rgba(26, 26, 24, .04), 0 4px 16px rgba(26, 26, 24, .05);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 var(--font); }
-  main { max-width: 760px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px 40px; }
-  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
-  h1 { font-size: 26px; margin: 0; letter-spacing: -0.02em; }
-  h2 { font-size: 18px; margin: 0 0 10px; }
-  .status { font-size: 13px; color: var(--muted); text-align: right; }
-  .status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 5px; vertical-align: 1px; }
-  .status.on .dot { background: var(--ok); }
-  .status.off .dot { background: var(--warn); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-  label, .lab { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+  .temp, .big, .chart, .minmax, .stepper output { font-variant-numeric: tabular-nums; }
+  main { max-width: 620px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 2px 16px; }
+  h1 { font-size: 28px; margin: 0; letter-spacing: -0.03em; font-weight: 700; }
+  h2 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); background: var(--card); padding: 6px 10px; border-radius: 999px; box-shadow: var(--shadow); white-space: nowrap; }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .pill.on .dot { background: var(--good); }
+  .pill.off .dot { background: var(--serious); }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--ink); color: #fff; font-weight: 600; font-size: 15px; padding: 0; }
+  .head-right { display: flex; align-items: center; gap: 8px; }
+  .card { background: var(--card); border-radius: var(--r); padding: 18px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .sub { font-size: 13px; color: var(--muted); }
+  label, .lab { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 8px; }
   input[type=email], input[type=password], input[type=text], input[type=datetime-local], input[type=number], textarea, select {
-    width: 100%; font: inherit; font-size: 17px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
+    width: 100%; font: inherit; font-size: 17px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink);
   }
-  textarea { resize: vertical; min-height: 64px; }
-  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 10px 14px; }
-  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; width: 100%; padding: 14px; font-size: 17px; margin-top: 16px; }
-  button:disabled { opacity: 0.5; cursor: default; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+  textarea { resize: none; min-height: 64px; }
+  button { font: inherit; cursor: pointer; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 10px 14px; }
+  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; width: 100%; padding: 15px; font-size: 17px; margin-top: 18px; border-radius: 16px; }
+  button:disabled { opacity: 0.45; cursor: default; }
   .msg { min-height: 1.4em; font-size: 14px; margin: 10px 0 0; color: var(--muted); }
-  .msg.err { color: var(--warn); }
-  .msg.good { color: var(--ok); }
-  nav { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; }
-  nav button { flex: 1 0 auto; border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 15px; }
-  nav button[aria-current=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .msg.err { color: var(--crit); }
+  .msg.good { color: #0b7a1d; }
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
-  .seg button { border-radius: 999px; padding: 8px 12px; font-size: 15px; }
-  .seg button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
-  /* The screen preview: the hub draws the header line, the app sends the 696 x 200 picture under it */
-  .screen { background: var(--paper); border: 10px solid #2b2a27; border-radius: 12px; padding: 8px 10px 10px; }
+  .seg button { border-radius: 999px; padding: 8px 14px; font-size: 15px; background: var(--chip); border-color: transparent; }
+  .seg button[aria-pressed=true] { background: var(--ink); color: #fff; }
+  .seg.tight { flex-wrap: nowrap; background: var(--chip); padding: 3px; border-radius: 999px; gap: 0; display: inline-flex; }
+  .seg.tight button { padding: 6px 14px; font-size: 14px; font-weight: 500; }
+  .seg.tight button[aria-pressed=true] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+  /* ---- Home ---- */
+  .now { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .now .side { background: var(--chip); border-radius: 16px; padding: 14px; }
+  .now .where { font-size: 13px; color: var(--muted); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .now .key { width: 12px; height: 3px; border-radius: 2px; }
+  .now .temp { font-size: 44px; font-weight: 600; letter-spacing: -0.04em; line-height: 1.05; margin: 6px 0 4px; }
+  .now .temp small { font-size: 22px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .now .line { font-size: 14px; color: var(--ink); display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .sdot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .co2row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; background: var(--chip); border-radius: 16px; padding: 12px 14px; }
+  .co2row .big { font-size: 20px; font-weight: 600; }
+  .today { display: flex; align-items: center; gap: 14px; }
+  .today .emoji { font-size: 34px; }
+  .today .t1 { font-weight: 600; font-size: 17px; }
+  .rainbars { display: flex; align-items: flex-end; gap: 2px; height: 56px; margin-top: 14px; position: relative; }
+  .rainbars .b { flex: 1; background: var(--s-in); border-radius: 4px 4px 0 0; min-height: 2px; opacity: .9; position: relative; }
+  .rainbars .b.home { background: #1757ac; }
+  .rainbars .b.past { opacity: .3; }
+  .raintime { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); margin-top: 4px; }
+  .chart { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart .tip { position: absolute; top: 0; pointer-events: none; background: var(--ink); color: #fff; border-radius: 10px; padding: 7px 10px; font-size: 12px; line-height: 1.35; white-space: nowrap; transform: translateX(-50%); opacity: 0; transition: opacity .1s; z-index: 2; }
+  .chart .tip b { font-size: 14px; font-weight: 600; }
+  .chart .tip .k { display: inline-block; width: 10px; height: 2px; border-radius: 1px; vertical-align: middle; margin-right: 5px; }
+  .chart .tip .t { color: #c9c5bc; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 14px; height: 2px; border-radius: 1px; display: inline-block; }
+  .empty { color: var(--muted); font-size: 14px; padding: 20px 0 8px; text-align: center; }
+  .minmax { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .minmax b { color: var(--ink); font-weight: 600; }
+
+  /* ---- Compose ---- */
+  .screen { background: var(--paper); border: 10px solid #2b2a27; border-radius: 14px; padding: 8px 10px 10px; }
   .screen .hdr { text-align: center; font-size: 13px; color: #222; height: 18px; }
   .screen canvas { display: block; width: 100%; aspect-ratio: 696 / 200; image-rendering: pixelated; touch-action: none; }
-  .tools { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-  .tools button { flex: 1 1 0; padding: 8px 4px; font-size: 14px; white-space: nowrap; }
-  .tools button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .emojis { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-  .emojis button { font-size: 22px; padding: 4px 8px; line-height: 1.2; border-radius: 8px; }
-  .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
-  .item { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-top: 10px; }
+  .tools button { padding: 9px 2px; font-size: 13px; white-space: nowrap; background: var(--chip); border-color: transparent; }
+  .tools button[aria-pressed=true] { background: var(--ink); color: #fff; }
+  .emojis { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-top: 8px; }
+  .emojis button { font-size: 22px; padding: 6px 0; line-height: 1.2; border-radius: 10px; background: var(--chip); border-color: transparent; }
+  .hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+
+  /* ---- Messages ---- */
+  .item { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); }
   .item:first-child { border-top: 0; padding-top: 0; }
-  .item canvas { width: 100%; aspect-ratio: 696 / 200; image-rendering: pixelated; background: var(--paper); border-radius: 6px; }
+  .item canvas { width: 100%; aspect-ratio: 696 / 200; image-rendering: pixelated; background: var(--paper); border-radius: 10px; }
   .item .meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
-  .item .meta .sub { color: var(--muted); }
   .item.gone { opacity: 0.45; }
-  .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--line); margin-right: 6px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--chip); margin-right: 6px; }
   .tag.now { background: var(--ink); color: #fff; }
+
+  /* ---- Plants ---- */
   .row { display: flex; align-items: center; gap: 10px; }
-  .row input[type=number] { width: 90px; }
-  .switch { display: flex; align-items: center; gap: 10px; font-weight: 600; margin: 4px 0; color: var(--ink); font-size: 16px; }
-  .switch input { width: 22px; height: 22px; }
-  .link { word-break: break-all; font-size: 14px; background: #fff; border: 1px dashed var(--line); padding: 10px; border-radius: 10px; }
-  footer { text-align: center; font-size: 13px; color: var(--muted); margin-top: 24px; }
-  footer button { border: 0; background: none; color: var(--muted); text-decoration: underline; padding: 4px; }
+  .stepper { display: inline-flex; align-items: center; background: var(--chip); border-radius: 999px; }
+  .stepper button { border: 0; background: none; width: 44px; height: 44px; font-size: 22px; border-radius: 999px; }
+  .stepper output { min-width: 64px; text-align: center; font-weight: 600; font-size: 17px; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 500; }
+  .toggle input { appearance: none; width: 50px; height: 30px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; flex: none; margin: 0; }
+  .toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: left .15s; }
+  .toggle input:checked { background: var(--good); }
+  .toggle input:checked::after { left: 23px; }
+  .plant-hero { font-size: 15px; margin-top: 14px; padding: 14px; background: var(--chip); border-radius: 16px; }
+
+  /* ---- Bottom navigation ---- */
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.9); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border-top: 1px solid var(--line); display: flex; justify-content: center; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); z-index: 10; }
+  .tabbar .in { display: flex; max-width: 620px; width: 100%; }
+  .tabbar button { flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; font-weight: 500; color: var(--faint); padding: 6px 0; }
+  .tabbar button svg { width: 24px; height: 24px; }
+  .tabbar button .ic { padding: 3px 18px; border-radius: 999px; transition: background .15s; }
+  .tabbar button[aria-current=true] { color: var(--ink); }
+  .tabbar button[aria-current=true] .ic { background: var(--chip); }
+
+  /* ---- Sheet (account) ---- */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.3); z-index: 20; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 24px 24px 0 0; padding: 10px 18px calc(22px + env(safe-area-inset-bottom)); z-index: 21; max-width: 620px; margin: 0 auto; max-height: 85vh; overflow: auto; }
+  .sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 14px; }
+  .link { word-break: break-all; font-size: 14px; background: var(--chip); padding: 12px; border-radius: 12px; }
+  .ghost { border: 0; background: none; color: var(--muted); text-decoration: underline; padding: 8px 0; }
+  .auth { max-width: 420px; margin: 8vh auto 0; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <h1>Telinha</h1>
-    <div id="hub-status" class="status" hidden><span class="dot"></span><span id="hub-status-text"></span></div>
+  <header id="top" hidden>
+    <h1 id="title">Casa</h1>
+    <div class="head-right">
+      <div id="hub-status" class="pill" hidden><span class="dot"></span><span id="hub-status-text"></span></div>
+      <button class="avatar" id="avatar" aria-label="Conta"></button>
+    </div>
   </header>
 
   <!-- Login -->
-  <section id="v-login" class="card" hidden>
-    <h2>Entrar</h2>
+  <section id="v-login" class="card auth" hidden>
+    <h1 style="margin-bottom:6px">Telinha</h1>
+    <p class="sub">Entre com seu e-mail e senha.</p>
     <form id="f-login">
       <label for="l-email">E-mail</label>
       <input id="l-email" type="email" autocomplete="username" required>
@@ -96,9 +168,9 @@
   </section>
 
   <!-- First time, from an invite link -->
-  <section id="v-join" class="card" hidden>
-    <h2 id="j-title">Boas-vindas à telinha!</h2>
-    <p class="hint">Crie sua conta: é só uma vez. Depois o app fica conectado neste celular.</p>
+  <section id="v-join" class="card auth" hidden>
+    <h1 id="j-title" style="margin-bottom:6px">Boas-vindas à telinha!</h1>
+    <p class="sub">Crie sua conta: é só uma vez. Depois o app fica conectado neste celular.</p>
     <form id="f-join">
       <label for="j-email">Seu e-mail</label>
       <input id="j-email" type="email" autocomplete="username" required>
@@ -107,25 +179,63 @@
       <button class="primary" type="submit">Criar conta</button>
     </form>
     <p id="j-msg" class="msg"></p>
-    <footer><button id="j-have">Já tenho conta</button></footer>
+    <button class="ghost" id="j-have">Já tenho conta</button>
   </section>
 
-  <!-- Logged in but not a member -->
-  <section id="v-noaccess" class="card" hidden>
+  <section id="v-noaccess" class="card auth" hidden>
     <h2>Esta conta ainda não tem acesso</h2>
-    <p class="hint">Peça um convite para quem te deu a telinha.</p>
+    <p class="sub">Peça um convite para quem te deu a telinha.</p>
   </section>
 
-  <!-- The app -->
   <section id="v-app" hidden>
-    <nav>
-      <button data-tab="write" aria-current="true">Escrever</button>
-      <button data-tab="list">Na telinha</button>
-      <button data-tab="plants">Plantas</button>
-      <button data-tab="invite" hidden>Convidar</button>
-    </nav>
+    <!-- Home -->
+    <div id="t-home">
+      <div class="card">
+        <div class="card-head"><h2>Agora</h2><span class="sub" id="now-age"></span></div>
+        <div class="now">
+          <div class="side">
+            <div class="where"><i class="key" style="background:var(--s-in)"></i>Dentro</div>
+            <div class="temp" id="now-tin">–</div>
+            <div class="line" id="now-rin"></div>
+          </div>
+          <div class="side">
+            <div class="where"><i class="key" style="background:var(--s-out)"></i>Lá fora</div>
+            <div class="temp" id="now-tout">–</div>
+            <div class="line" id="now-rout"></div>
+          </div>
+        </div>
+        <div class="co2row" id="now-co2row" hidden>
+          <div><div class="sub">Ar de dentro (CO₂)</div><div class="big" id="now-co2"></div></div>
+          <div class="line" id="now-co2s"></div>
+        </div>
+      </div>
 
-    <div id="t-write">
+      <div class="card" id="wx-card" hidden>
+        <div class="today">
+          <div class="emoji" id="wx-emoji">☁️</div>
+          <div>
+            <div class="t1" id="wx-line1"></div>
+            <div class="sub" id="wx-line2"></div>
+          </div>
+        </div>
+        <div class="rainbars" id="wx-bars" role="img"></div>
+        <div class="raintime"><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:20px 2px 10px">
+        <h2>Histórico</h2>
+        <div class="seg tight" id="range">
+          <button data-v="24h" aria-pressed="true">24 h</button>
+          <button data-v="7d" aria-pressed="false">7 dias</button>
+        </div>
+      </div>
+      <div class="card"><div class="card-head"><h2>Temperatura</h2><div class="legend"><span><i style="background:var(--s-in)"></i>dentro</span><span><i style="background:var(--s-out)"></i>fora</span></div></div><div class="chart" id="ch-temp"></div><div class="minmax" id="mm-temp"></div></div>
+      <div class="card"><div class="card-head"><h2>Umidade</h2><div class="legend"><span><i style="background:var(--s-in)"></i>dentro</span><span><i style="background:var(--s-out)"></i>fora</span></div></div><div class="chart" id="ch-hum"></div><div class="minmax" id="mm-hum"></div></div>
+      <div class="card"><div class="card-head"><h2>CO₂ dentro</h2><span class="sub">acima de 1000: arejar</span></div><div class="chart" id="ch-co2"></div><div class="minmax" id="mm-co2"></div></div>
+    </div>
+
+    <!-- Compose -->
+    <div id="t-write" hidden>
       <div class="card">
         <div class="screen">
           <div class="hdr" id="pv-hdr"></div>
@@ -137,12 +247,12 @@
           <button id="tool-undo">↩️ Desfazer</button>
           <button id="tool-clear">🗑️ Limpar</button>
         </div>
-        <p class="hint">Desenhe na tela acima, escreva abaixo, ou os dois.</p>
         <label for="txt">Texto</label>
-        <textarea id="txt" maxlength="120" rows="2" placeholder="ex.: levar o guarda-chuva ☂️"></textarea>
+        <textarea id="txt" maxlength="120" rows="2" placeholder="Escreva aqui, desenhe na tela acima, ou os dois"></textarea>
         <div class="emojis" id="emojis"></div>
-
-        <span class="lab">Quando aparece</span>
+      </div>
+      <div class="card">
+        <span class="lab" style="margin-top:0">Quando aparece</span>
         <div class="seg" id="when">
           <button data-v="now" aria-pressed="true">Agora</button>
           <button data-v="evening" aria-pressed="false">Hoje 18h</button>
@@ -150,68 +260,75 @@
           <button data-v="pick" aria-pressed="false">Outra hora</button>
         </div>
         <input id="when-at" type="datetime-local" hidden style="margin-top:8px">
-
         <span class="lab">Até quando</span>
         <div class="seg" id="until">
           <button data-v="press" aria-pressed="true">Até apertar um botão</button>
-          <button data-v="day" aria-pressed="false">Até o fim do dia</button>
-          <button data-v="2h" aria-pressed="false">Por 2 horas</button>
+          <button data-v="day" aria-pressed="false">Fim do dia</button>
+          <button data-v="2h" aria-pressed="false">2 horas</button>
         </div>
-
         <div id="hub-pick" hidden>
           <label for="hub">Para qual telinha</label>
           <select id="hub"></select>
         </div>
-
         <button class="primary" id="send">Enviar para a telinha</button>
         <p id="w-msg" class="msg"></p>
       </div>
     </div>
 
+    <!-- Messages -->
     <div id="t-list" hidden>
       <div class="card">
-        <h2>Mensagens</h2>
-        <p class="hint">A telinha mostra uma mensagem por vez: a mais nova. Ela chega em até 5 minutos e some quando alguém aperta um botão da telinha.</p>
+        <p class="sub" style="margin:0 0 14px">A telinha mostra uma mensagem por vez: a mais nova. Ela chega em até 5 minutos e some quando alguém aperta um botão da telinha.</p>
         <div id="list"></div>
       </div>
     </div>
 
+    <!-- Plants -->
     <div id="t-plants" hidden>
       <div class="card">
-        <h2>Lembrete de regar as plantas 🌱</h2>
-        <label class="switch"><input type="checkbox" id="p-on"> Lembrar de regar as plantas de dentro</label>
-        <span class="lab">A cada quantos dias</span>
-        <div class="row"><input type="number" id="p-days" min="1" max="60" step="1" value="7"><span>dias</span></div>
-        <p id="p-next" class="hint"></p>
+        <label class="toggle" style="margin:0;color:var(--ink);font-size:16px">Lembrar de regar as plantas de dentro <input type="checkbox" id="p-on"></label>
+        <span class="lab">A cada</span>
+        <div class="stepper"><button id="p-minus" aria-label="Menos">−</button><output id="p-days">7 dias</output><button id="p-plus" aria-label="Mais">+</button></div>
+        <div class="plant-hero" id="p-next"></div>
         <button class="primary" id="p-watered">💧 Reguei hoje</button>
         <p id="p-msg" class="msg"></p>
-        <p class="hint">Quando chega o dia, a telinha mostra “REGUE AS PLANTAS” à noite, até você tocar em “Reguei hoje”. As plantas do terraço a telinha já acompanha sozinha pela chuva.</p>
       </div>
+      <p class="sub" style="padding:0 4px">Quando chega o dia, a telinha mostra “REGUE AS PLANTAS” à noite, até alguém tocar em “Reguei hoje”. As plantas do terraço a telinha acompanha sozinha pela chuva.</p>
     </div>
-
-    <div id="t-invite" hidden>
-      <div class="card">
-        <h2>Convidar alguém</h2>
-        <label for="i-name">Nome</label>
-        <input id="i-name" type="text" maxlength="40" placeholder="Luisa">
-        <span class="lab">As mensagens dessa pessoa aparecem como</span>
-        <div class="seg" id="i-role">
-          <button data-v="luisa" aria-pressed="true">“lembrete”</button>
-          <button data-v="pedro" aria-pressed="false">“recado do Pedro”</button>
-        </div>
-        <button class="primary" id="i-make">Criar link de convite</button>
-        <p id="i-msg" class="msg"></p>
-        <div id="i-out" hidden>
-          <p class="hint">Mande este link só para ela. Funciona uma vez, por 7 dias.</p>
-          <div class="link" id="i-link"></div>
-          <div class="tools"><button id="i-share">Compartilhar</button><button id="i-copy">Copiar</button></div>
-        </div>
-      </div>
-    </div>
-
-    <footer><span id="who"></span> · <button id="logout">Sair</button></footer>
   </section>
 </main>
+
+<nav class="tabbar" id="tabbar" hidden><div class="in">
+  <button data-tab="home" aria-current="true"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span>Casa</button>
+  <button data-tab="write"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></span>Escrever</button>
+  <button data-tab="list"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>Na telinha</button>
+  <button data-tab="plants"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-9"/><path d="M12 12c0-4 3-7 8-7 0 5-3 7-8 7z"/><path d="M12 14c0-3-2-5-7-5 0 4 3 5 7 5z"/></svg></span>Plantas</button>
+</div></nav>
+
+<!-- Account sheet -->
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" hidden>
+  <div class="grab"></div>
+  <h2 id="who"></h2>
+  <p class="sub" id="who-sub"></p>
+  <div id="inv" hidden>
+    <span class="lab">Convidar alguém</span>
+    <input id="i-name" type="text" maxlength="40" placeholder="Nome (ex.: Luisa)">
+    <span class="lab">As mensagens dessa pessoa aparecem como</span>
+    <div class="seg" id="i-role">
+      <button data-v="luisa" aria-pressed="true">“lembrete”</button>
+      <button data-v="pedro" aria-pressed="false">“recado do Pedro”</button>
+    </div>
+    <button class="primary" id="i-make">Criar link de convite</button>
+    <p id="i-msg" class="msg"></p>
+    <div id="i-out" hidden>
+      <p class="hint">Mande este link só para essa pessoa. Funciona uma vez, por 7 dias.</p>
+      <div class="link" id="i-link"></div>
+      <div class="tools"><button id="i-share">Compartilhar</button><button id="i-copy">Copiar</button></div>
+    </div>
+  </div>
+  <button class="primary" id="logout" style="background:#fff;color:var(--crit);border-color:var(--line)">Sair</button>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
@@ -372,7 +489,7 @@ function paintPacked(canvas, b64) {
 }
 
 // ---------- State ----------
-const st = { user: null, me: null, members: new Map(), hubs: [], hubId: null, tab: "write", when: "now", until: "press", role: "luisa", bitmaps: new Map() };
+const st = { user: null, me: null, members: new Map(), hubs: [], hubId: null, tab: "home", range: "24h", when: "now", until: "press", role: "luisa", bitmaps: new Map() };
 
 const fmtTime = (d) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const fmtDay = (d) => {
@@ -397,11 +514,16 @@ function setMsg(id, text, kind) { $(id).textContent = text || ""; $(id).classNam
 
 function showView(v) {
   for (const id of ["v-login", "v-join", "v-noaccess", "v-app"]) $(id).hidden = id !== v;
+  $("top").hidden = $("tabbar").hidden = v !== "v-app";
 }
+const TITLES = { home: "Casa", write: "Escrever", list: "Na telinha", plants: "Plantas" };
 function showTab(t) {
   st.tab = t;
-  document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === t));
-  for (const id of ["write", "list", "plants", "invite"]) $("t-" + id).hidden = id !== t;
+  document.querySelectorAll("#tabbar button").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === t));
+  for (const id of Object.keys(TITLES)) $("t-" + id).hidden = id !== t;
+  $("title").textContent = TITLES[t];
+  window.scrollTo(0, 0);
+  if (t === "home") loadHome();
   if (t === "list") loadList();
   if (t === "plants") loadPlants();
 }
@@ -530,8 +652,9 @@ function refreshStatus() {
   if (!hub) return;
   const seen = hub.last_seen_at ? new Date(hub.last_seen_at) : null;
   const fresh = seen && Date.now() - seen < (hub.poll_s * 3 + 120) * 1000;
-  box.className = "status " + (fresh ? "on" : "off");
-  $("hub-status-text").textContent = !seen ? "telinha ainda não conectou" : fresh ? `telinha conectada · ${ago(seen)}` : `telinha sem contato ${ago(seen)}`;
+  box.className = "pill " + (fresh ? "on" : "off");
+  $("hub-status-text").textContent = !seen ? "não conectou" : fresh ? "conectada" : `sem contato ${ago(seen)}`;
+  box.title = seen ? `último contato ${fmtWhen(seen)}` : "";
 }
 
 // ---------- Messages list ----------
@@ -588,22 +711,23 @@ function alertInline(el, text) { const p = document.createElement("p"); p.classN
 
 // ---------- Plants ----------
 let plant = null;
+function setDays(n) { st.days = n; $("p-days").textContent = `${n} ${n === 1 ? "dia" : "dias"}`; }
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 async function loadPlants() {
   const { data, error } = await db.from("telinha_plants").select("hub_id, enabled, every_days, last_watered").eq("hub_id", st.hubId).maybeSingle();
   if (error || !data) return setMsg("p-msg", "Não deu para carregar.", "err");
   plant = data;
   $("p-on").checked = data.enabled;
-  $("p-days").value = data.every_days;
+  setDays(data.every_days);
   showPlantNext();
 }
 function showPlantNext() {
   const on = $("p-on").checked;
-  $("p-days").disabled = !on;
+  $("p-minus").disabled = $("p-plus").disabled = !on;
   $("p-watered").disabled = !on;
-  if (!on || !plant?.last_watered) return ($("p-next").textContent = on ? "" : "Desligado.");
+  if (!on || !plant?.last_watered) return ($("p-next").textContent = on ? "" : "Desligado. Ligue para a telinha lembrar de regar.");
   const last = new Date(plant.last_watered + "T12:00:00");
-  const next = new Date(last.getTime() + Number($("p-days").value) * 864e5);
+  const next = new Date(last.getTime() + st.days * 864e5);
   const due = next <= new Date();
   $("p-next").textContent = `Última rega: ${fmtDay(last)}. ` + (due ? "Já está na hora de regar!" : `Próximo lembrete: ${fmtDay(next)}, à noite.`);
 }
@@ -620,16 +744,23 @@ function setupPlants() {
     if (patch.enabled && !plant?.last_watered) patch.last_watered = todayISO();
     savePlants(patch, patch.enabled ? "Lembrete ligado." : "Lembrete desligado.");
   };
-  $("p-days").onchange = () => {
-    const n = Math.min(60, Math.max(1, Math.round(Number($("p-days").value) || 7)));
-    $("p-days").value = n;
-    savePlants({ every_days: n }, `A cada ${n} dias.`);
+  let saveTimer = null;
+  const step = (d) => {
+    setDays(Math.min(60, Math.max(1, st.days + d)));
+    showPlantNext();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => savePlants({ every_days: st.days }, `A cada ${st.days} ${st.days === 1 ? "dia" : "dias"}.`), 600);
   };
+  $("p-minus").onclick = () => step(-1);
+  $("p-plus").onclick = () => step(1);
   $("p-watered").onclick = () => savePlants({ last_watered: todayISO() }, "Anotado! 💧");
 }
 
-// ---------- Invites (admin) ----------
+// ---------- Account sheet and invites (admin) ----------
+function sheet(open) { $("sheet").hidden = $("scrim").hidden = !open; }
 function setupInvite() {
+  $("avatar").onclick = () => sheet(true);
+  $("scrim").onclick = () => sheet(false);
   segment("i-role", "role");
   $("i-make").onclick = async () => {
     const name = $("i-name").value.trim();
@@ -648,6 +779,257 @@ function setupInvite() {
   };
 }
 
+// ---------- Home: now, today's weather, history charts ----------
+const PLACE = { lat: 48.885, lon: 2.268 };   // Neuilly-sur-Seine town centre, not an address
+const nf1 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nf0 = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+const C_IN = "#257de0", C_OUT = "#f47230";    // validated pair; orange is below 3:1, so lines always carry labels
+const STATUS = { good: "#0aac23", warn: "#fbb315", serious: "#f18a59", crit: "#dc3c3d" };
+const humStatus = (h) => h == null ? null : h < 35 ? ["warn", "ar seco"] : h <= 60 ? ["good", "ok"] : h <= 70 ? ["warn", "úmido"] : ["serious", "muito úmido"];
+const co2Status = (c) => c == null ? null : c < 800 ? ["good", "ar fresco"] : c < 1200 ? ["warn", "bom arejar logo"] : c < 1600 ? ["serious", "abafado: abra a janela"] : ["crit", "muito abafado"];
+
+function statusLine(el, text, stt) {
+  el.textContent = "";
+  if (stt) { const d = document.createElement("i"); d.className = "sdot"; d.style.background = STATUS[stt[0]]; el.append(d); }
+  el.append(document.createTextNode(text));
+}
+
+async function fetchReadings(hours) {
+  const since = new Date(Date.now() - hours * 3600e3).toISOString();
+  const rows = [];
+  for (let page = 0; page < 10; page++) {
+    const { data, error } = await db.from("telinha_readings").select("ts, tin, rin, tout, rout, co2")
+      .eq("hub_id", st.hubId).gte("ts", since).order("ts").range(page * 1000, page * 1000 + 999);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  return rows.map((r) => ({ t: Date.parse(r.ts), tin: r.tin, rin: r.rin, tout: r.tout, rout: r.rout, co2: r.co2 }));
+}
+// Seven days of 5-minute points is too dense for a phone: one average per hour
+function hourly(rows) {
+  const out = new Map();
+  for (const r of rows) {
+    const k = Math.floor(r.t / 3600e3);
+    const b = out.get(k) || { t: k * 3600e3 + 1800e3, n: {}, s: {} };
+    for (const f of ["tin", "rin", "tout", "rout", "co2"]) if (r[f] != null) { b.s[f] = (b.s[f] || 0) + r[f]; b.n[f] = (b.n[f] || 0) + 1; }
+    out.set(k, b);
+  }
+  return [...out.values()].sort((a, b) => a.t - b.t).map((b) => {
+    const r = { t: b.t };
+    for (const f of ["tin", "rin", "tout", "rout", "co2"]) r[f] = b.n[f] ? b.s[f] / b.n[f] : null;
+    return r;
+  });
+}
+
+function renderNow(rows) {
+  // Newest value of each field from the last 2 hours: the outdoor node reports less often than the hub
+  const recent = rows.filter((r) => Date.now() - r.t < 2 * 3600e3);
+  const last = (f) => { for (let i = recent.length - 1; i >= 0; i--) if (recent[i][f] != null) return recent[i][f]; return null; };
+  const tin = last("tin"), rin = last("rin"), tout = last("tout"), rout = last("rout"), co2 = last("co2");
+  const deg = (v) => v == null ? "–" : nf1.format(v) + "°";
+  $("now-tin").innerHTML = deg(tin);
+  $("now-tout").innerHTML = deg(tout);
+  statusLine($("now-rin"), rin == null ? "umidade –" : `${nf0.format(rin)}% · ${humStatus(rin)[1]}`, humStatus(rin));
+  statusLine($("now-rout"), rout == null ? "umidade –" : `${nf0.format(rout)}% de umidade`, null);
+  $("now-co2row").hidden = co2 == null;
+  if (co2 != null) { $("now-co2").textContent = `${nf0.format(co2)} ppm`; statusLine($("now-co2s"), co2Status(co2)[1], co2Status(co2)); }
+  const newest = recent.length ? new Date(recent[recent.length - 1].t) : null;
+  $("now-age").textContent = newest ? `atualizado ${ago(newest)}` : rows.length ? "sem leituras recentes" : "ainda sem leituras";
+}
+
+function niceStep(span, target) {
+  const raw = span / target, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= raw) return m * mag;
+  return 10 * mag;
+}
+const svgEl = (tag, attrs) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+// One measure per chart, one y-axis; up to two series (dentro / fora) on the same unit
+function lineChart(el, { rows, series, from, to, fmt, unit, minSpan, ref, gap }) {
+  el.textContent = "";
+  const has = series.filter((s) => rows.some((r) => r[s.key] != null));
+  if (!has.length) { const p = document.createElement("div"); p.className = "empty"; p.textContent = "Sem dados neste período."; el.append(p); return; }
+  const W = Math.max(280, el.clientWidth || 320), H = 172, m = { l: 34, r: 46, t: 12, b: 24 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  let lo = Infinity, hi = -Infinity;
+  for (const r of rows) for (const s of has) if (r[s.key] != null) { lo = Math.min(lo, r[s.key]); hi = Math.max(hi, r[s.key]); }
+  if (ref != null && hi > ref * 0.8) hi = Math.max(hi, ref);
+  if (hi - lo < minSpan) { const c = (hi + lo) / 2; lo = c - minSpan / 2; hi = c + minSpan / 2; }
+  const step = niceStep(hi - lo, 3);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const x = (t) => m.l + ((t - from) / (to - from)) * iw;
+  const y = (v) => m.t + ih - ((v - lo) / (hi - lo)) * ih;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img" });
+  // grid + y labels (recessive)
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    svg.append(svgEl("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: "#eeebe4", "stroke-width": 1 }));
+    const tx = svgEl("text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#a19c92" });
+    tx.textContent = fmt(v, true); svg.append(tx);
+  }
+  // x labels: every 6 h, or every midnight on the 7-day view
+  const day = to - from > 2 * 864e5;
+  const first = new Date(from); first.setMinutes(0, 0, 0);
+  for (let d = new Date(first); d <= to; d.setHours(d.getHours() + 1)) {
+    const h = d.getHours();
+    if (day ? h !== 0 : h % 6 !== 0) continue;
+    const xx = x(d.getTime()); if (xx < m.l + 8 || xx > W - m.r - 8) continue;
+    const tx = svgEl("text", { x: xx, y: H - 6, "text-anchor": "middle", "font-size": 11, fill: "#a19c92" });
+    tx.textContent = day ? d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "") : String(h).padStart(2, "0") + "h";
+    svg.append(tx);
+    if (day) svg.append(svgEl("line", { x1: xx, x2: xx, y1: m.t, y2: m.t + ih, stroke: "#f3f1ec", "stroke-width": 1 }));
+  }
+  if (ref != null && ref >= lo && ref <= hi) {
+    svg.append(svgEl("line", { x1: m.l, x2: W - m.r, y1: y(ref), y2: y(ref), stroke: "#f18a59", "stroke-width": 1.5, "stroke-dasharray": "4 4" }));
+  }
+  // lines, broken where readings are missing
+  const ends = [];
+  for (const s of has) {
+    let d = "", prev = null, lastPt = null;
+    for (const r of rows) {
+      const v = r[s.key]; if (v == null) continue;
+      d += (prev && r.t - prev <= gap ? "L" : "M") + x(r.t).toFixed(1) + "," + y(v).toFixed(1);
+      prev = r.t; lastPt = r;
+    }
+    svg.append(svgEl("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    if (lastPt) ends.push({ s, yy: y(lastPt[s.key]), v: lastPt[s.key], xx: x(lastPt.t) });
+  }
+  // direct labels at the line ends, nudged apart if they collide
+  ends.sort((a, b) => a.yy - b.yy);
+  for (let i = 1; i < ends.length; i++) if (ends[i].yy - ends[i - 1].yy < 14) ends[i].yy = ends[i - 1].yy + 14;
+  for (const e of ends) {
+    svg.append(svgEl("circle", { cx: e.xx, cy: y(e.v), r: 3.5, fill: e.s.color, stroke: "#fff", "stroke-width": 2 }));
+    const tx = svgEl("text", { x: W - m.r + 6, y: e.yy + 4, "font-size": 12, "font-weight": 600, fill: "#1a1a18" });
+    tx.textContent = fmt(e.v) + unit; svg.append(tx);
+  }
+  // crosshair layer
+  const cross = svgEl("line", { y1: m.t, y2: m.t + ih, stroke: "#1a1a18", "stroke-width": 1, opacity: 0 });
+  svg.append(cross);
+  const dots = has.map((s) => { const c = svgEl("circle", { r: 4.5, fill: s.color, stroke: "#fff", "stroke-width": 2, opacity: 0 }); svg.append(c); return c; });
+  el.append(svg);
+  const tip = document.createElement("div"); tip.className = "tip"; el.append(tip);
+  const pts = rows.filter((r) => has.some((s) => r[s.key] != null));
+  const show = (clientX) => {
+    const box = svg.getBoundingClientRect();
+    const sx = ((clientX - box.left) / box.width) * W;
+    const t = from + ((sx - m.l) / iw) * (to - from);
+    let lo2 = 0, hi2 = pts.length - 1;
+    while (hi2 - lo2 > 1) { const mid = (lo2 + hi2) >> 1; if (pts[mid].t < t) lo2 = mid; else hi2 = mid; }
+    const r = Math.abs(pts[lo2].t - t) < Math.abs(pts[hi2].t - t) ? pts[lo2] : pts[hi2];
+    const xx = x(r.t);
+    cross.setAttribute("x1", xx); cross.setAttribute("x2", xx); cross.setAttribute("opacity", 0.35);
+    has.forEach((s, i) => { if (r[s.key] == null) return dots[i].setAttribute("opacity", 0); dots[i].setAttribute("cx", xx); dots[i].setAttribute("cy", y(r[s.key])); dots[i].setAttribute("opacity", 1); });
+    tip.textContent = "";
+    const when = document.createElement("div"); when.className = "t";
+    const d = new Date(r.t);
+    when.textContent = day ? d.toLocaleDateString("pt-BR", { weekday: "short", day: "numeric" }) + " · " + String(d.getHours()).padStart(2, "0") + "h" : fmtTime(d);
+    tip.append(when);
+    for (const s of has) {
+      if (r[s.key] == null) continue;
+      const row = document.createElement("div");
+      const k = document.createElement("i"); k.className = "k"; k.style.background = s.color;
+      const b = document.createElement("b"); b.textContent = fmt(r[s.key]) + unit;
+      row.append(k, b, document.createTextNode(" " + s.label));
+      tip.append(row);
+    }
+    const px = (xx / W) * box.width;
+    tip.style.left = Math.min(box.width - 60, Math.max(60, px)) + "px";
+    tip.style.top = "-46px";
+    tip.style.opacity = 1;
+  };
+  const hide = () => { tip.style.opacity = 0; cross.setAttribute("opacity", 0); dots.forEach((d) => d.setAttribute("opacity", 0)); };
+  el.onpointermove = (e) => show(e.clientX);
+  el.onpointerdown = (e) => show(e.clientX);
+  el.onpointerleave = hide;
+  el.onpointerup = (e) => { if (e.pointerType !== "mouse") setTimeout(hide, 1500); };
+}
+
+function minMax(el, rows, series, fmt, unit) {
+  el.textContent = "";
+  for (const s of series) {
+    const v = rows.map((r) => r[s.key]).filter((x) => x != null);
+    if (!v.length) continue;
+    const sp = document.createElement("span");
+    sp.append(document.createTextNode(s.label + " "));
+    const b = document.createElement("b"); b.textContent = `${fmt(Math.min(...v))} a ${fmt(Math.max(...v))}${unit}`;
+    sp.append(b); el.append(sp);
+  }
+}
+
+let homeRows = [], homeBusy = false;
+function renderCharts() {
+  const hours = st.range === "7d" ? 168 : 24;
+  const to = Date.now(), from = to - hours * 3600e3;
+  const rows = hours > 24 ? hourly(homeRows) : homeRows;
+  const gap = hours > 24 ? 2.5 * 3600e3 : 16 * 60e3;
+  const tSeries = [{ key: "tin", label: "dentro", color: C_IN }, { key: "tout", label: "fora", color: C_OUT }];
+  const hSeries = [{ key: "rin", label: "dentro", color: C_IN }, { key: "rout", label: "fora", color: C_OUT }];
+  const cSeries = [{ key: "co2", label: "dentro", color: C_IN }];
+  const f1 = (v, axis) => axis ? nf0.format(v) : nf1.format(v);
+  const f0 = (v) => nf0.format(v);
+  lineChart($("ch-temp"), { rows, series: tSeries, from, to, fmt: f1, unit: "°", minSpan: 4, gap });
+  lineChart($("ch-hum"), { rows, series: hSeries, from, to, fmt: f0, unit: "%", minSpan: 10, gap });
+  lineChart($("ch-co2"), { rows, series: cSeries, from, to, fmt: f0, unit: "", minSpan: 300, ref: 1000, gap });
+  minMax($("mm-temp"), rows, tSeries, (v) => nf1.format(v), "°");
+  minMax($("mm-hum"), rows, hSeries, f0, "%");
+  minMax($("mm-co2"), rows, cSeries, f0, " ppm");
+}
+async function loadHome(quiet) {
+  if (!st.hubId || homeBusy) return;
+  homeBusy = true;
+  document.querySelectorAll("#t-home .chart").forEach((c) => (c.style.opacity = quiet ? 1 : 0.5));
+  try {
+    homeRows = await fetchReadings(st.range === "7d" ? 168 : 24);
+    renderNow(homeRows);
+    renderCharts();
+  } catch (e) {
+    $("now-age").textContent = "não deu para carregar";
+  } finally {
+    homeBusy = false;
+    document.querySelectorAll("#t-home .chart").forEach((c) => (c.style.opacity = 1));
+  }
+  loadWeather();
+}
+
+// Today's forecast, straight from Open-Meteo (free, no key). The hub fetches its own for the screen.
+let wx = null, wxAt = 0;
+const wxEmoji = (c) => c === 0 ? "☀️" : c <= 2 ? "🌤️" : c === 3 ? "☁️" : c <= 48 ? "🌫️" : c <= 67 ? "🌧️" : c <= 77 ? "❄️" : c <= 82 ? "🌦️" : "⛈️";
+async function loadWeather() {
+  if (!wx || Date.now() - wxAt > 30 * 60e3) {
+    try {
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${PLACE.lat}&longitude=${PLACE.lon}&hourly=precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FParis&forecast_days=1`;
+      wx = await fetch(u).then((r) => r.json());
+      wxAt = Date.now();
+    } catch { return; }
+  }
+  if (!wx?.hourly) return;
+  const probs = wx.hourly.precipitation_probability, codes = wx.hourly.weather_code;
+  const nowH = new Date().getHours();
+  const homeH = [17, 18, 19, 20];
+  let peak = 0, peakH = 18;
+  for (const h of homeH) if ((probs[h] ?? 0) > peak) { peak = probs[h]; peakH = h; }
+  $("wx-emoji").textContent = wxEmoji(codes[nowH] ?? 3);
+  $("wx-line1").textContent = `Hoje: ${nf0.format(wx.daily.temperature_2m_min[0])}° a ${nf0.format(wx.daily.temperature_2m_max[0])}°`;
+  const base = peak >= 50 ? `☂️ Na volta pra casa: ${peak}% de chance de chuva às ${peakH}h` : peak >= 25 ? `Na volta pra casa: ${peak}% de chance de chuva` : "Sem chuva prevista na volta pra casa";
+  $("wx-line2").textContent = base;
+  const bars = $("wx-bars"); bars.textContent = "";
+  for (let h = 6; h <= 23; h++) {
+    const b = document.createElement("div");
+    b.className = "b" + (homeH.includes(h) ? " home" : "") + (h < nowH ? " past" : "");
+    b.style.height = Math.max(2, probs[h] ?? 0) + "%";
+    b.title = `${h}h: ${probs[h] ?? 0}% de chance de chuva`;
+    b.onpointerdown = () => { $("wx-line2").textContent = `${h}h: ${probs[h] ?? 0}% de chance de chuva`; clearTimeout(b._t); b._t = setTimeout(() => ($("wx-line2").textContent = base), 2500); };
+    bars.append(b);
+  }
+  bars.setAttribute("aria-label", "Chance de chuva por hora, das 6h às 23h");
+  $("wx-card").hidden = false;
+}
+function setupHome() {
+  segment("range", "range", () => loadHome());
+  let rt = null;
+  window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (st.tab === "home" && homeRows.length) renderCharts(); }, 200); });
+}
+
 // ---------- Login and invite links ----------
 const inviteCode = () => (location.hash.match(/convite=([0-9a-f]{24})/i) || [])[1] || null;
 
@@ -659,7 +1041,9 @@ async function afterLogin(session) {
   st.me = st.members.get(st.user.id) || null;
   if (!st.me) return showView("v-noaccess");
   $("who").textContent = st.me.name;
-  document.querySelector('nav [data-tab="invite"]').hidden = !st.me.is_admin;
+  $("who-sub").textContent = (st.user.email || "") + (st.me.is_admin ? " · administrador" : "");
+  $("avatar").textContent = (st.me.name || "?").slice(0, 1).toUpperCase();
+  $("inv").hidden = !st.me.is_admin;
   showView("v-app");
   updateHeader();
   try { await loadHubs(); } catch (e) { setMsg("w-msg", "Não deu para ver a telinha: " + e.message, "err"); }
@@ -668,7 +1052,8 @@ async function afterLogin(session) {
 
 async function start() {
   setupEditor(); setupPlants(); setupInvite();
-  document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+  document.querySelectorAll("#tabbar button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+  setupHome();
   $("f-login").onsubmit = async (e) => {
     e.preventDefault();
     setMsg("l-msg", "Entrando…");
@@ -709,8 +1094,9 @@ async function start() {
     if ($("v-app").hidden || document.hidden) return;
     try { await loadHubs(); } catch {}
     if (st.tab === "list") loadList();
+    if (st.tab === "home") loadHome(true);
   }, 60e3);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("v-app").hidden) { loadHubs().catch(() => {}); if (st.tab === "list") loadList(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("v-app").hidden) { loadHubs().catch(() => {}); if (st.tab === "list") loadList(); if (st.tab === "home") loadHome(true); } });
 }
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
