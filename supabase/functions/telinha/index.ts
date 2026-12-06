@@ -11,7 +11,8 @@
 //     "fw": "hub 1.0", "rssi": -61, "up": 86400,                          // optional status
 //     "tin": 21.4, "rin": 52, "tout": 9.8, "rout": 81, "co2": 870,       // optional readings, stored per poll
 //     "heap": 180000, "heapmin": 150000, "heapblk": 90000, "psram": 7900000,
-//     "boots": 12, "rst": "poweron" }                                     // optional health, stored per poll
+//     "boots": 12, "rst": "poweron", "stk": 2400,                         // optional health, stored per poll
+//     "n1rx", "n1lost", "n2rx", "n2lost", "wdis", "pfail", "ffail", "rerr" }   // counters since boot
 //
 // Response 200:
 //   { "msg": 12 | null,           // message to show; null = show none
@@ -56,7 +57,8 @@ Deno.serve(async (req) => {
 
   // Status and readings go to the database as text; it keeps only plain numbers
   const status: Record<string, string> = {};
-  for (const k of ["fw", "rst", "rssi", "up", "tin", "rin", "tout", "rout", "co2", "heap", "heapmin", "heapblk", "psram", "boots"]) {
+  for (const k of ["fw", "rst", "rssi", "up", "tin", "rin", "tout", "rout", "co2", "heap", "heapmin", "heapblk", "psram", "boots", "stk",
+                   "n1rx", "n1lost", "n2rx", "n2lost", "wdis", "pfail", "ffail", "rerr"]) {
     const v = body[k];
     if (typeof v === "number" && Number.isFinite(v)) status[k] = String(Math.round(v * 100) / 100);
     else if ((k === "fw" || k === "rst") && typeof v === "string") status[k] = v.slice(0, 40);
