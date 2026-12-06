@@ -9,7 +9,9 @@
 //     "have": 12,      // id of the message the hub holds now; omit if none
 //     "seen": 12,      // id of a message cleared by a key press, not reported yet; omit if none
 //     "fw": "hub 1.0", "rssi": -61, "up": 86400,                          // optional status
-//     "tin": 21.4, "rin": 52, "tout": 9.8, "rout": 81, "co2": 870 }      // optional readings, stored per poll
+//     "tin": 21.4, "rin": 52, "tout": 9.8, "rout": 81, "co2": 870,       // optional readings, stored per poll
+//     "heap": 180000, "heapmin": 150000, "heapblk": 90000, "psram": 7900000,
+//     "boots": 12, "rst": "poweron" }                                     // optional health, stored per poll
 //
 // Response 200:
 //   { "msg": 12 | null,           // message to show; null = show none
@@ -54,10 +56,10 @@ Deno.serve(async (req) => {
 
   // Status and readings go to the database as text; it keeps only plain numbers
   const status: Record<string, string> = {};
-  for (const k of ["fw", "rssi", "up", "tin", "rin", "tout", "rout", "co2"]) {
+  for (const k of ["fw", "rst", "rssi", "up", "tin", "rin", "tout", "rout", "co2", "heap", "heapmin", "heapblk", "psram", "boots"]) {
     const v = body[k];
     if (typeof v === "number" && Number.isFinite(v)) status[k] = String(Math.round(v * 100) / 100);
-    else if (k === "fw" && typeof v === "string") status[k] = v.slice(0, 40);
+    else if ((k === "fw" || k === "rst") && typeof v === "string") status[k] = v.slice(0, 40);
   }
 
   const { data, error } = await db.rpc("telinha_poll", {
