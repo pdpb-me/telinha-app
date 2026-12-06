@@ -1012,18 +1012,30 @@ const ADV = {
   abrir:  { head: "Abra a janela", ico: WIN_OPEN, go: true },
   fechar: { head: "Mantenha fechada", ico: WIN_SHUT },
   ok:     { head: "Tudo certo por aqui", ico: WIN_SHUT },
+  arejar: { head: "Areje por alguns minutos", ico: WIN_OPEN, go: true },
+  sem_dados: { head: "Sem dados dos sensores", ico: WIN_SHUT },
 };
+// The hub's fonts are 7-bit, so its text comes without accents: put back the common ones
+const ACCENTS = { esta: "está", estao: "estão", nao: "não", umido: "úmido", umida: "úmida", umidade: "umidade", ate: "até",
+  tambem: "também", previsao: "previsão", tres: "três", proximas: "próximas", proxima: "próxima", ja: "já", apos: "após",
+  ventilacao: "ventilação", janela: "janela", agua: "água", rapido: "rápido", minimo: "mínimo", maximo: "máximo" };
+const accent = (t) => t.replace(/\b([A-Za-z]+)\b/g, (w) => {
+  const a = ACCENTS[w.toLowerCase()]; if (!a) return w;
+  return w[0] === w[0].toUpperCase() ? a[0].toUpperCase() + a.slice(1) : a;
+}).replace(/\b([Ee]) (mais|menos|melhor|pior|bom|hora)\b/g, (_, e, n) => (e === "E" ? "É" : "é") + " " + n).replace(/\bCO2\b/g, "CO₂");
 function renderAdvice(hub) {
   const card = $("adv-card");
   const at = hub?.adv_at ? Date.parse(hub.adv_at) : 0;
   // Older than 30 min: the hub is offline and its advice may be out of date, so show none
   if (!hub?.adv || Date.now() - at > 30 * 60e3) { card.hidden = true; return; }
-  const a = ADV[hub.adv] || { head: hub.adv_txt || hub.adv, ico: WIN_SHUT };
+  const a = { ...(ADV[hub.adv] || { head: hub.adv_txt || hub.adv, ico: WIN_SHUT }) };
+  const mins = hub.adv === "arejar" && /(\d+)\s*min/i.exec(hub.adv_txt || "");
+  if (mins) a.head = `Areje por ${mins[1]} minutos`;
   card.hidden = false;
   card.className = "card" + (a.go ? " go" : "");
   $("adv-ico").innerHTML = a.ico;
   $("adv-head").textContent = a.head;
-  $("adv-why").textContent = hub.adv_why || "";
+  $("adv-why").textContent = hub.adv_why ? accent(hub.adv_why) : "";
   $("adv-why").hidden = !hub.adv_why;
   $("adv-when").textContent = hub.adv_since ? `desde ${fmtTime(new Date(hub.adv_since))} · o mesmo que a telinha mostra` : "o mesmo que a telinha mostra";
 }
@@ -1063,7 +1075,7 @@ function renderDevices(hub) {
       hint: t && !ok ? "Se não voltar sozinho, a bateria deve ter acabado: carregue pelo USB-C." : null,
     };
   };
-  const hubBat = batteryText(hub.hub_mv);
+  const hubBat = batteryText(hub.hub_mv) || ["good", "na tomada"];   // the hub lives on a wall charger
   const rows = [
     { name: "Telinha", sub: [seen ? `último contato ${ago(new Date(seen))}` : "ainda não conectou", hubOk && signalWord(hub.rssi_dbm)?.replace("sinal", "Wi-Fi"), hubBat && hubBat[1]].filter(Boolean).join(" · "),
       state: hubOk ? ["good", "ok"] : ["crit", "sem contato"],
