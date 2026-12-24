@@ -121,9 +121,13 @@
   .item:first-child { border-top: 0; padding-top: 0; }
   .item canvas { width: 100%; aspect-ratio: 696 / 200; image-rendering: pixelated; background: var(--paper); border-radius: 10px; }
   .item .meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+  .item .meta .sub { display: block; margin-top: 4px; }
+  .item button.clear { width: 100%; padding: 13px; font-size: 16px; border-radius: 14px; }
+  #l-now .msg:empty { display: none; }
   .item.gone { opacity: 0.45; }
   .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--chip); margin-right: 6px; }
   .tag.now { background: var(--ink); color: #fff; }
+  button.clear { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
 
   /* ---- Plants ---- */
   .row { display: flex; align-items: center; gap: 10px; }
@@ -290,7 +294,7 @@
         <input id="when-at" type="datetime-local" hidden style="margin-top:8px">
         <span class="lab">Até quando</span>
         <div class="seg" id="until">
-          <button data-v="press" aria-pressed="true">Até apertar um botão</button>
+          <button data-v="press" aria-pressed="true">Até tirar no app</button>
           <button data-v="day" aria-pressed="false">Fim do dia</button>
           <button data-v="2h" aria-pressed="false">2 horas</button>
         </div>
@@ -305,10 +309,19 @@
 
     <!-- Messages -->
     <div id="t-list" hidden>
+      <div class="card" id="l-now-card">
+        <div class="card-head"><h2>Na telinha agora</h2></div>
+        <div id="l-now"></div>
+      </div>
+      <div class="card" id="l-next-card" hidden>
+        <div class="card-head"><h2>Programadas</h2></div>
+        <div id="l-next"></div>
+      </div>
       <div class="card">
-        <p class="sub" style="margin:0 0 14px">A telinha mostra uma mensagem por vez: a mais nova. Ela chega em até 5 minutos e some quando alguém aperta um botão da telinha.</p>
+        <div class="card-head"><h2>Últimas mensagens</h2><span class="sub">as 5 mais recentes</span></div>
         <div id="list"></div>
       </div>
+      <p class="hint" style="margin:0 4px 14px">A telinha mostra uma mensagem por vez, a mais nova, e ela chega em até 5 minutos. Ela fica lá até alguém tocar em "Tirar da telinha" aqui no app.</p>
     </div>
 
     <!-- Plants -->
@@ -688,54 +701,92 @@ function refreshStatus() {
 }
 
 // ---------- Messages list ----------
+// Same rule as the hub's poll: newest that is due, not expired, not deleted, not taken off,
+// and newer than the last one taken off (hub.seen_upto, which members can't read, so it is worked out here)
 async function loadList() {
   if (!st.hubId) return;
   const { data, error } = await db.from("telinha_messages")
-    .select("id, author, kind, preview, created_at, show_at, expires_at, deleted_at, seen_at")
-    .eq("hub_id", st.hubId).order("show_at", { ascending: false }).limit(25);
+    .select("id, author, kind, preview, created_at, show_at, expires_at, deleted_at, seen_at, cleared_by")
+    .eq("hub_id", st.hubId).order("show_at", { ascending: false }).limit(40);
   if (error) return ($("list").textContent = "Não deu para carregar: " + error.message);
-  const missing = data.filter((m) => !st.bitmaps.has(m.id)).map((m) => m.id);
-  if (missing.length) {
-    const res = await db.from("telinha_messages").select("id, bitmap").in("id", missing);
+  const now = Date.now();
+  const due = data.filter((m) => Date.parse(m.show_at) <= now);
+  const scheduled = data.filter((m) => Date.parse(m.show_at) > now && !m.deleted_at).reverse();
+  const clearedUpTo = Math.max(0, ...data.filter((m) => m.seen_at || (m.deleted_at && Date.parse(m.show_at) <= now)).map((m) => Date.parse(m.show_at)));
+  const live = (m) => !m.deleted_at && !m.seen_at && (!m.expires_at || Date.parse(m.expires_at) > now) && Date.parse(m.show_at) > clearedUpTo;
+  const current = due.find(live);
+  const past = due.filter((m) => m !== current).slice(0, 5);
+  const need = [current, ...scheduled, ...past].filter((m) => m && !st.bitmaps.has(m.id)).map((m) => m.id);
+  if (need.length) {
+    const res = await db.from("telinha_messages").select("id, bitmap").in("id", need);
     for (const m of res.data || []) st.bitmaps.set(m.id, m.bitmap);
   }
-  // Same rule as the hub's poll: newest that is due, not expired, not deleted, and newer than anything cleared
-  const now = Date.now();
-  const clearedUpTo = Math.max(0, ...data.filter((m) => m.seen_at).map((m) => Date.parse(m.show_at)));
-  const live = (m) => !m.deleted_at && !m.seen_at && Date.parse(m.show_at) <= now && (!m.expires_at || Date.parse(m.expires_at) > now) && Date.parse(m.show_at) > clearedUpTo;
-  const current = data.find(live);
   const hub = st.hubs.find((h) => h.id === st.hubId);
   const arrived = current && hub?.last_seen_at && Date.parse(hub.last_seen_at) >= Date.parse(current.show_at);
-  $("list").innerHTML = "";
-  if (!data.length) $("list").innerHTML = '<p class="hint">Nenhuma mensagem ainda.</p>';
-  for (const m of data) {
+  const name = (id) => (id === st.user.id ? "você" : st.members.get(id)?.name || "?");
+
+  const item = (m, tag, opts = {}) => {
     const show = new Date(m.show_at);
-    let tag = "", gone = false;
-    if (m.deleted_at) { tag = "apagada"; gone = true; }
-    else if (m === current) tag = arrived ? "na telinha" : "a caminho";
-    else if (m.seen_at) { tag = `vista ${fmtWhen(new Date(m.seen_at))}`; gone = true; }
-    else if (Date.parse(m.show_at) > now) tag = `agendada · ${fmtWhen(show)}`;
-    else if (m.expires_at && Date.parse(m.expires_at) <= now) { tag = "expirou"; gone = true; }
-    else { tag = "substituída"; gone = true; }
-    const who = st.members.get(m.author)?.name || "?";
-    const mine = m.author === st.user.id || st.me?.is_admin;
-    const canDelete = mine && !m.deleted_at && !m.seen_at && !(m.expires_at && Date.parse(m.expires_at) <= now);
     const el = document.createElement("div");
-    el.className = "item" + (gone ? " gone" : "");
+    el.className = "item" + (opts.gone ? " gone" : "");
     el.innerHTML = `<canvas width="${W}" height="${H}"></canvas>
-      <div class="meta"><div><span class="tag ${m === current ? "now" : ""}"></span><span class="sub"></span></div>
-      ${canDelete ? '<button type="button">Apagar</button>' : ""}</div>`;
-    el.querySelector(".tag").textContent = tag;
-    el.querySelector(".sub").textContent = `${who} · ${fmtWhen(show)}${m.expires_at ? " · até " + fmtTime(new Date(m.expires_at)) : ""}`;
+      <div class="meta"><div><span class="tag"></span><span class="sub"></span></div></div>`;
+    const t = el.querySelector(".tag"); t.textContent = tag; if (opts.now) t.classList.add("now");
+    el.querySelector(".sub").textContent = `${st.members.get(m.author)?.name || "?"} · ${fmtWhen(show)}${m.expires_at ? " · até " + fmtTime(new Date(m.expires_at)) : ""}`;
     paintPacked(el.querySelector("canvas"), st.bitmaps.get(m.id) || "");
-    const btn = el.querySelector("button");
-    if (btn) btn.onclick = async () => {
-      btn.disabled = true;
-      const { error: e } = await db.rpc("telinha_delete_message", { p_id: m.id });
-      if (e) { btn.disabled = false; alertInline(el, "Não deu: " + e.message); } else loadList();
-    };
-    $("list").append(el);
+    if (opts.button) {
+      const btn = document.createElement("button"); btn.type = "button"; btn.textContent = opts.button[0];
+      if (opts.button[2]) { btn.className = opts.button[2]; el.append(btn); }
+      else el.querySelector(".meta").append(btn);
+      btn.onclick = async () => {
+        btn.disabled = true;
+        const { error: e } = await opts.button[1]();
+        if (e) { btn.disabled = false; alertInline(el, "Não deu: " + e.message); }
+        else { if (opts.after) st.listNote = { text: opts.after, until: Date.now() + 5 * 60e3 }; loadList(); }
+      };
+    }
+    return el;
+  };
+
+  // On the screen now: anyone may take it off; the history keeps it
+  $("l-now").textContent = "";
+  if (current) {
+    $("l-now").append(item(current, arrived ? "na telinha" : "a caminho", { now: true,
+      button: ["Tirar da telinha", () => db.rpc("telinha_clear_message", { p_id: current.id }), "clear"],
+      after: "Sai da telinha em até 5 minutos, ou na hora se apertar o primeiro botão de cima da telinha." }));
+  } else {
+    const p = document.createElement("p"); p.className = "hint"; p.style.margin = "0";
+    p.textContent = "Nenhuma mensagem na telinha agora. Escreva uma na aba Escrever.";
+    $("l-now").append(p);
   }
+  const msg = document.createElement("p"); msg.id = "list-msg"; msg.className = "msg"; $("l-now").append(msg);
+  if (st.listNote && Date.now() < st.listNote.until) setMsg("list-msg", st.listNote.text, "good");
+
+  // Scheduled: the author (or an admin) can cancel
+  $("l-next-card").hidden = !scheduled.length;
+  $("l-next").textContent = "";
+  for (const m of scheduled) {
+    const mine = m.author === st.user.id || st.me?.is_admin;
+    $("l-next").append(item(m, "programada",
+      mine ? { button: ["Cancelar", () => db.rpc("telinha_delete_message", { p_id: m.id })] } : {}));
+  }
+
+  // The last five that are no longer on the screen
+  $("list").textContent = "";
+  if (!past.length) $("list").innerHTML = '<p class="hint" style="margin:0">Nenhuma mensagem anterior ainda.</p>';
+  for (const m of past) {
+    let tag;
+    if (m.deleted_at) tag = "apagada";
+    else if (m.seen_at) tag = m.cleared_by ? `tirada por ${name(m.cleared_by)} ${fmtTimeOrDay(new Date(m.seen_at))}` : `tirada com o botão ${fmtTimeOrDay(new Date(m.seen_at))}`;
+    else if (m.expires_at && Date.parse(m.expires_at) <= now) tag = "expirou";
+    else tag = "substituída por uma mais nova";
+    $("list").append(item(m, tag, { gone: true }));
+  }
+}
+// "às 21:01" today, "ontem", or "em 22/12"
+function fmtTimeOrDay(d) {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+  return days === 0 ? `às ${fmtTime(d)}` : days === 1 ? "ontem" : `em ${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}`;
 }
 function alertInline(el, text) { const p = document.createElement("p"); p.className = "msg err"; p.textContent = text; el.append(p); }
 
